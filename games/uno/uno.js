@@ -12,7 +12,6 @@ import {
   escapeHtml,
 } from "../../js/firebase-config.js";
 
-// Đổi thành false nếu nhóm muốn cho phép đánh Đổi màu +4 bất kỳ lúc nào
 const STRICT_WILD4_RULE = true;
 
 const COLORS = ["r", "y", "g", "b"];
@@ -25,7 +24,6 @@ const COLOR_NAMES = {
 
 let sharedAudioCtx = null;
 
-/* ---------- Tiện ích chung ---------- */
 function toArray(val) {
   if (Array.isArray(val)) return val.filter(Boolean);
   if (val && typeof val === "object") return Object.values(val).filter(Boolean);
@@ -134,7 +132,6 @@ function createInitialState(playersList, roundNum, prevScores) {
     scores[p.id] = prevScores && prevScores[p.id] ? Number(prevScores[p.id]) : 0;
   });
 
-  // Luật truyền thống: lá mở màn không được là Đổi màu +4
   let firstCard = deck.pop();
   while (firstCard && firstCard.value === "+4") {
     deck.push(firstCard);
@@ -263,7 +260,7 @@ function playTone(type, muted) {
       osc.stop(now + 0.26);
     }
   } catch {
-    // Bỏ qua nếu trình duyệt chặn âm thanh tự động
+    // Bỏ qua nếu trình duyệt chặn âm thanh
   }
 }
 
@@ -298,7 +295,6 @@ function renderCardHtml(card, opts = {}) {
   `;
 }
 
-/* ---------- Xử lý khi người chơi rời phòng giữa chừng ---------- */
 export async function forfeitPlayerInUno(roomCode, slot) {
   if (!roomCode || !slot) return;
   const unoRef = ref(db, `rooms/${roomCode}/uno`);
@@ -317,7 +313,6 @@ export async function forfeitPlayerInUno(roomCode, slot) {
 
     if (newOrder.length === 0) return null;
 
-    // Hoàn trả bài của người rời phòng vào chồng rút để tránh cạn bài
     const deck = toArray(st.deck);
     const leavingHand = st.hands ? toArray(st.hands[leavingId]) : [];
     if (leavingHand.length > 0) {
@@ -366,7 +361,6 @@ export async function forfeitPlayerInUno(roomCode, slot) {
   });
 }
 
-/* ---------- Mount trò chơi Uno vào Hub ---------- */
 export function mountUno(container, ctx) {
   const {
     roomCode,
@@ -399,9 +393,7 @@ export function mountUno(container, ctx) {
   }
 
   function notify(msg, type = "info") {
-    if (typeof showToast === "function") {
-      showToast(msg, type);
-    }
+    if (typeof showToast === "function") showToast(msg, type);
   }
 
   function sfx(type) {
@@ -417,9 +409,7 @@ export function mountUno(container, ctx) {
     initInFlight = true;
     try {
       await runTransaction(unoRef, (cur) => {
-        if (cur && cur.phase !== "init" && cur.turnOrder && cur.players) {
-          return undefined;
-        }
+        if (cur && cur.phase !== "init" && cur.turnOrder && cur.players) return undefined;
         return createInitialState(playersList, 1, {});
       });
     } catch (err) {
@@ -702,7 +692,6 @@ export function mountUno(container, ctx) {
     }
   }
 
-  /* ---------- Vẽ giao diện ---------- */
   function renderColorPickerModal(titleText, subtitleText, canCancel) {
     const cancelBtn = canCancel
       ? `<button class="uno-btn" data-action="cancel-wild" type="button">Hủy</button>`
@@ -886,4 +875,200 @@ export function mountUno(container, ctx) {
     if (isSpectator) {
       turnHint = "Bạn đang theo dõi ván hiện tại (sẽ tham gia từ ván sau).";
     } else if (st.status === "finished") {
-      turnHint = "V
+      turnHint = "Ván đấu đã kết thúc.";
+    } else if (awaitingStartColor) {
+      turnHint = isMyTurn
+        ? "Lá mở màn là Đổi màu — hãy chọn màu bắt đầu!"
+        : `Chờ ${st.players[activeId]?.name || "đối thủ"} chọn màu bắt đầu...`;
+    } else if (isMyTurn) {
+      turnHint = st.hasDrawn
+        ? "Bạn vừa bốc được lá hợp lệ — đánh ngay hoặc bấm Bỏ qua."
+        : "Đến lượt của bạn! Hãy đánh 1 lá hoặc bốc bài.";
+    } else {
+      turnHint = `Đang đến lượt ${st.players[activeId]?.name || "đối thủ"}...`;
+    }
+
+    const activeColorLabel = st.currentColor ? COLOR_NAMES[st.currentColor] : "Chưa chọn";
+    const dirLabel = (st.direction || 1) === 1 ? "⟳ Thuận chiều" : "⟲ Ngược chiều";
+
+    let modalHtml = "";
+    if (st.status === "finished") {
+      modalHtml = renderFinishedModal(st);
+    } else if (awaitingStartColor && isMyTurn) {
+      modalHtml = renderColorPickerModal("Chọn màu bắt đầu", "Lá mở màn là lá Đổi màu.", false);
+    } else if (pendingWildCardId && isMyTurn) {
+      modalHtml = renderColorPickerModal("Chọn màu muốn đổi", "Chọn 1 trong 4 màu để tiếp tục vòng đánh.", true);
+    }
+
+    container.innerHTML = `
+      <div class="uno-root">
+        <div class="uno-topbar">
+          <div class="uno-topbar-left">
+            <span class="uno-title">UNO</span>
+            <span class="uno-badge">Ván ${st.round || 1}</span>
+            <span class="uno-badge">Phòng: ${escapeHtml(roomCode)}</span>
+            <span class="uno-badge">Điểm của bạn: ${myScore}</span>
+          </div>
+          <div class="uno-topbar-actions">
+            ${isHost ? `<button class="uno-btn uno-btn-danger" data-action="exit" type="button">Về sảnh</button>` : ""}
+          </div>
+        </div>
+
+        <div class="uno-opponents">${opponentsHtml}</div>
+
+        <div class="uno-table">
+          <div class="uno-status-row">
+            <div class="uno-color-indicator">
+              <span class="uno-color-dot c-${escapeHtml(st.currentColor || "w")}"></span>
+              <span>Màu hiện tại: ${escapeHtml(activeColorLabel)}</span>
+            </div>
+            <div class="uno-dir-pill">${dirLabel}</div>
+          </div>
+
+          <div class="uno-piles">
+            <div class="uno-pile-wrap">
+              <div class="uno-card uno-card-lg uno-deck-card ${canDraw ? "" : "is-disabled"}" data-action="draw" role="button" tabindex="0">
+                <div class="uno-card-inner">
+                  <div class="uno-card-oval"><span class="uno-deck-text">UNO</span></div>
+                </div>
+              </div>
+              <span class="uno-pile-label">Chồng rút (${deckCount} lá)</span>
+            </div>
+
+            <div class="uno-pile-wrap">
+              <div class="uno-discard-slot">
+                ${topCard ? renderCardHtml(topCard, { large: true }) : ""}
+              </div>
+              <span class="uno-pile-label">${topCard ? escapeHtml(cardLabel(topCard)) : "Bài đánh"}</span>
+            </div>
+          </div>
+
+          <div class="uno-log">${escapeHtml(st.lastAction || "")}</div>
+        </div>
+
+        <div class="uno-hand-area">
+          <div class="uno-hand-bar">
+            <span class="uno-turn-hint ${isMyTurn ? "is-my-turn" : ""}">${escapeHtml(turnHint)}</span>
+            <div class="uno-hand-actions">
+              ${canDraw ? `<button class="uno-btn uno-btn-primary" data-action="draw" type="button">Bốc 1 lá</button>` : ""}
+              ${canPass ? `<button class="uno-btn" data-action="pass" type="button">Bỏ qua</button>` : ""}
+              ${canCallUno ? `<button class="uno-btn uno-btn-uno is-urgent" data-action="uno" type="button">HÔ UNO!</button>` : ""}
+            </div>
+          </div>
+          <div class="uno-hand">${handCardsHtml || `<span style="color:#94a3b8;font-size:0.9rem;">Không có bài trên tay.</span>`}</div>
+        </div>
+
+        ${modalHtml}
+      </div>
+    `;
+
+    const handEl = container.querySelector(".uno-hand");
+    if (handEl) handEl.scrollLeft = prevHandScroll;
+  }
+
+  function onClick(e) {
+    const actionBtn = e.target.closest("[data-action]");
+    if (actionBtn) {
+      const action = actionBtn.dataset.action;
+      if (action === "exit" && typeof onBackToLobby === "function") {
+        onBackToLobby();
+      } else if (action === "draw") {
+        handleDrawCard();
+      } else if (action === "pass") {
+        handlePassTurn();
+      } else if (action === "uno") {
+        handleCallUno();
+      } else if (action === "cancel-wild") {
+        pendingWildCardId = null;
+        render();
+      } else if (action === "next-round") {
+        handleNextRound();
+      }
+      return;
+    }
+
+    const pickColorBtn = e.target.closest("[data-pick-color]");
+    if (pickColorBtn) {
+      const color = pickColorBtn.dataset.pickColor;
+      if (currentState && currentState.status === "playing" && !currentState.currentColor) {
+        chooseStartColor(color);
+      } else if (pendingWildCardId) {
+        const cid = pendingWildCardId;
+        pendingWildCardId = null;
+        commitPlayCard(cid, color);
+      }
+      return;
+    }
+
+    const catchBtn = e.target.closest("[data-catch-id]");
+    if (catchBtn) {
+      handleCatchUno(catchBtn.dataset.catchId);
+      return;
+    }
+
+    const cardEl = e.target.closest("[data-card-id]");
+    if (cardEl && currentState && currentState.status === "playing") {
+      const cardId = cardEl.dataset.cardId;
+      const order = toArray(currentState.turnOrder);
+      if (order[currentState.turnIndex] !== myPid) return;
+      if (!currentState.currentColor) return;
+
+      const myHand = toArray(currentState.hands && currentState.hands[myPid]);
+      const card = myHand.find((c) => c.id === cardId);
+      if (!card) return;
+
+      if (currentState.hasDrawn && currentState.drawnCardId && currentState.drawnCardId !== cardId) {
+        notify("Bạn chỉ được đánh lá vừa bốc hoặc bấm Bỏ qua!", "warn");
+        return;
+      }
+
+      if (!isPlayable(card, currentState, myHand)) {
+        if (card.value === "+4" && STRICT_WILD4_RULE) {
+          notify("Bạn đang có lá cùng màu nên chưa được đánh Đổi màu +4!", "warn");
+        }
+        return;
+      }
+
+      if (card.color === "w") {
+        pendingWildCardId = card.id;
+        render();
+      } else {
+        commitPlayCard(card.id, card.color);
+      }
+    }
+  }
+
+  container.addEventListener("click", onClick);
+
+  const unsub = onValue(unoRef, (snap) => {
+    if (destroyed) return;
+    currentState = snap.val();
+    if (!currentState || currentState.phase === "init") {
+      ensureInitialized();
+    }
+    if (currentState?.status === "finished" && lastStatus !== "finished") {
+      sfx("win");
+    }
+    lastStatus = currentState?.status || null;
+    render();
+  });
+
+  render();
+
+  return {
+    updateRoom(next) {
+      currentSlots = next.slots;
+      currentHostSlot = next.hostSlot;
+      currentMySlot = next.mySlot;
+      if (!currentState || currentState.phase === "init") {
+        ensureInitialized();
+      }
+      render();
+    },
+    destroy() {
+      destroyed = true;
+      container.removeEventListener("click", onClick);
+      if (typeof unsub === "function") unsub();
+    },
+  };
+}
