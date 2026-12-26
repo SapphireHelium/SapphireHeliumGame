@@ -21,10 +21,16 @@ import { mountUno, forfeitPlayerInUno } from "../games/uno/uno.js";
 import { mountCoca, forfeitPlayerInCoca } from "../games/coca/coca.js";
 import { createRoomChat } from "./chat.js";
 
-// Khởi tạo khung chat realtime (chỉ khởi tạo, chưa kết nối phòng)
-const roomChat = createRoomChat();
+// Khởi tạo an toàn khung chat realtime
+let roomChat = null;
+try {
+  roomChat = createRoomChat();
+} catch (err) {
+  console.warn("Chat chưa sẵn sàng:", err);
+  roomChat = { connect() {}, updateSelf() {}, disconnect() {} };
+}
 
-// Danh sách game trên Hub (sau này thêm game mới chỉ cần bổ sung phần tử vào đây)
+// Danh sách game trên Hub
 const GAMES = [
   {
     id: "caro",
@@ -112,7 +118,7 @@ const GAMES = [
   },
 ];
 
-// Định danh người chơi theo tab (sessionStorage giúp mở nhiều tab để tự test 2-4 người)
+// Định danh người chơi theo tab
 let myPid = sessionStorage.getItem("sahe_pid");
 if (!myPid) {
   myPid = "p_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -160,6 +166,7 @@ const el = {
 };
 
 function showToast(msg, type = "info") {
+  if (!el.toastContainer) return;
   const node = document.createElement("div");
   node.className = `toast ${type}`;
   node.textContent = msg;
@@ -175,6 +182,7 @@ function getHostSlot() {
 }
 
 function syncMuteUI() {
+  if (!el.btnMuteHub || !el.muteIconHub || !el.muteTextHub) return;
   const muted = audio.isMuted();
   el.btnMuteHub.classList.toggle("muted", muted);
   el.muteIconHub.textContent = muted ? "🔇" : "🔊";
@@ -182,6 +190,7 @@ function syncMuteUI() {
 }
 
 function renderSelfPill() {
+  if (!el.playerSelfPill || !el.selfNameDisplay || !el.selfColorDot) return;
   if (!myName) {
     el.playerSelfPill.classList.add("hidden");
     return;
@@ -194,6 +203,7 @@ function renderSelfPill() {
 }
 
 function renderRoomControls() {
+  if (!el.roomCodeBadge || !el.btnLeaveRoom || !el.btnCreateRoom) return;
   if (currentRoomCode) {
     el.roomCodeBadge.classList.remove("hidden");
     el.roomCodeText.textContent = currentRoomCode;
@@ -213,6 +223,7 @@ function renderRoomControls() {
 }
 
 function renderSlots() {
+  if (!el.slotsGrid || !el.hostBanner) return;
   const hostSlot = getHostSlot();
   let html = "";
 
@@ -252,6 +263,7 @@ function renderSlots() {
 }
 
 function renderGames() {
+  if (!el.gamesGrid) return;
   el.gamesGrid.innerHTML = GAMES.map((g) => `
     <article class="game-card ${g.playable ? "playable" : "coming-soon"}" data-game-id="${g.id}">
       <span class="game-badge ${g.playable ? "live" : "soon"}">${g.playable ? "Online" : "Sắp ra mắt"}</span>
@@ -264,7 +276,7 @@ function renderGames() {
 
   el.gamesGrid.querySelectorAll(".game-card").forEach((card) => {
     card.addEventListener("click", () => {
-      audio.unlock();
+      try { audio.unlock(); } catch {}
       const id = card.dataset.gameId;
       const game = GAMES.find((x) => x.id === id);
       if (!game) return;
@@ -278,12 +290,12 @@ function renderGames() {
 }
 
 async function selectGame(gameId) {
-  audio.playClick();
+  try { audio.playClick(); } catch {}
   if (!currentRoomCode) {
     showToast("Hãy tạo phòng hoặc nhập mã phòng trước khi chọn game!", "warn");
-    el.btnCreateRoom.classList.remove("pulse-hint");
-    void el.btnCreateRoom.offsetWidth;
-    el.btnCreateRoom.classList.add("pulse-hint");
+    el.btnCreateRoom?.classList.remove("pulse-hint");
+    void el.btnCreateRoom?.offsetWidth;
+    el.btnCreateRoom?.classList.add("pulse-hint");
     return;
   }
   const hostSlot = getHostSlot();
@@ -299,11 +311,7 @@ async function selectGame(gameId) {
     if (gameId === "caro") {
       updates["caro"] = {
         phase: "setup",
-        settings: {
-          boardSize: 15,
-          rule: "block2",
-          timeLimit: 5,
-        },
+        settings: { boardSize: 15, rule: "block2", timeLimit: 5 },
         ready: null,
         format: null,
         participants: null,
@@ -318,10 +326,7 @@ async function selectGame(gameId) {
         showToast("Uno cần tối thiểu 2 người trong phòng!", "warn");
         return;
       }
-      updates["uno"] = {
-        phase: "init",
-        startedAt: serverNow(),
-      };
+      updates["uno"] = { phase: "init", startedAt: serverNow() };
     } else if (gameId === "coca") {
       const playerCount = [1, 2, 3, 4].filter((i) => !!roomSlots[i]).length;
       if (playerCount < 2 || playerCount > 4) {
@@ -343,20 +348,19 @@ function unmountActiveGame() {
   }
   mountedGame = null;
   mountedGameId = null;
-  el.gameMount.innerHTML = "";
-  el.gameMount.classList.add("hidden");
-  el.lobbySection.classList.remove("hidden");
-  audio.setScene("lobby");
+  el.gameMount?.classList.add("hidden");
+  if (el.gameMount) el.gameMount.innerHTML = "";
+  el.lobbySection?.classList.remove("hidden");
+  try { audio.setScene("lobby"); } catch {}
 }
 
 function mountSelectedGame(gameId) {
   if (mountedGameId === gameId) return;
   unmountActiveGame();
 
-  // Tắt nhạc nền chờ ngay khi vào game
-  audio.setScene("game");
-  el.lobbySection.classList.add("hidden");
-  el.gameMount.classList.remove("hidden");
+  try { audio.setScene("game"); } catch {}
+  el.lobbySection?.classList.add("hidden");
+  el.gameMount?.classList.remove("hidden");
 
   const commonBackToLobby = async () => {
     if (!currentRoomCode) return;
@@ -441,7 +445,7 @@ function attachRoomListener(code) {
     mySlot = foundSlot;
     roomActiveGame = data.activeGame || "lobby";
 
-    roomChat.updateSelf({ pid: myPid, name: myName, slot: mySlot });
+    roomChat?.updateSelf({ pid: myPid, name: myName, slot: mySlot });
     renderSelfPill();
     renderRoomControls();
     renderSlots();
@@ -476,7 +480,7 @@ function cleanupLocalRoomState() {
     disconnectRef.cancel().catch(() => {});
     disconnectRef = null;
   }
-  roomChat.disconnect();
+  roomChat?.disconnect();
   unmountActiveGame();
   currentRoomCode = null;
   mySlot = null;
@@ -490,8 +494,7 @@ function cleanupLocalRoomState() {
 
 async function createRoom() {
   if (!myName) return;
-  audio.unlock();
-  audio.playClick();
+  try { audio.unlock(); audio.playClick(); } catch {}
   el.btnCreateRoom.disabled = true;
 
   try {
@@ -530,7 +533,7 @@ async function createRoom() {
     sessionStorage.setItem("sahe_room", code);
 
     registerDisconnectHandler(code, slot);
-    roomChat.connect(code, { pid: myPid, name: myName, slot });
+    roomChat?.connect(code, { pid: myPid, name: myName, slot });
     attachRoomListener(code);
     showToast(`Đã tạo phòng ${code}!`, "success");
   } catch (err) {
@@ -542,8 +545,7 @@ async function createRoom() {
 
 async function joinRoom(rawCode) {
   if (!myName) return;
-  audio.unlock();
-  audio.playClick();
+  try { audio.unlock(); audio.playClick(); } catch {}
 
   const code = String(rawCode || "").trim().toUpperCase();
   if (!code) {
@@ -564,7 +566,6 @@ async function joinRoom(rawCode) {
 
     const tx = await runTransaction(slotsRef, (current) => {
       const data = current || {};
-      // Nếu đã ở trong phòng này rồi thì giữ nguyên ô
       for (let i = 1; i <= 4; i++) {
         const k = slotKey(i);
         if (data[k] && data[k].pid === myPid) {
@@ -572,20 +573,15 @@ async function joinRoom(rawCode) {
           return data;
         }
       }
-      // Tìm ô trống nhỏ nhất (lấp chỗ trống từ 1 đến 4)
       for (let i = 1; i <= 4; i++) {
         const k = slotKey(i);
         if (!data[k]) {
-          data[k] = {
-            pid: myPid,
-            name: myName,
-            joinedAt: serverNow(),
-          };
+          data[k] = { pid: myPid, name: myName, joinedAt: serverNow() };
           assignedSlot = i;
           return data;
         }
       }
-      return; // Phòng đầy
+      return;
     });
 
     if (!tx.committed || !assignedSlot) {
@@ -596,10 +592,10 @@ async function joinRoom(rawCode) {
     currentRoomCode = code;
     mySlot = assignedSlot;
     sessionStorage.setItem("sahe_room", code);
-    el.joinRoomInput.value = "";
+    if (el.joinRoomInput) el.joinRoomInput.value = "";
 
     registerDisconnectHandler(code, assignedSlot);
-    roomChat.connect(code, { pid: myPid, name: myName, slot: assignedSlot });
+    roomChat?.connect(code, { pid: myPid, name: myName, slot: assignedSlot });
     attachRoomListener(code);
     showToast(`Đã vào phòng ${code} (Ô ${assignedSlot})!`, "success");
   } catch (err) {
@@ -609,7 +605,7 @@ async function joinRoom(rawCode) {
 }
 
 async function leaveRoom() {
-  audio.playClick();
+  try { audio.playClick(); } catch {}
   if (!currentRoomCode) return;
 
   const code = currentRoomCode;
@@ -645,32 +641,36 @@ async function leaveRoom() {
 }
 
 function bindEvents() {
-  el.nameForm.addEventListener("submit", (e) => {
+  el.nameForm?.addEventListener("submit", (e) => {
     e.preventDefault();
-    audio.unlock();
-    const val = (el.playerNameInput.value || "").trim();
+    const val = (el.playerNameInput?.value || "").trim();
     if (val.length < 2) {
-      el.nameError.textContent = "Tên hiển thị phải có ít nhất 2 ký tự.";
-      el.nameError.classList.remove("hidden");
+      if (el.nameError) {
+        el.nameError.textContent = "Tên hiển thị phải có ít nhất 2 ký tự.";
+        el.nameError.classList.remove("hidden");
+      }
       return;
     }
-    el.nameError.classList.add("hidden");
+    el.nameError?.classList.add("hidden");
     myName = val.slice(0, 20);
     sessionStorage.setItem("sahe_name", myName);
-    el.nameModal.classList.add("hidden");
+    el.nameModal?.classList.add("hidden");
     renderSelfPill();
-    audio.setScene("lobby");
-    audio.playClick();
+    try {
+      audio.unlock();
+      audio.setScene("lobby");
+      audio.playClick();
+    } catch {}
   });
 
-  el.btnCreateRoom.addEventListener("click", createRoom);
+  el.btnCreateRoom?.addEventListener("click", createRoom);
 
-  el.joinRoomForm.addEventListener("submit", (e) => {
+  el.joinRoomForm?.addEventListener("submit", (e) => {
     e.preventDefault();
-    joinRoom(el.joinRoomInput.value);
+    joinRoom(el.joinRoomInput?.value);
   });
 
-  el.btnLeaveRoom.addEventListener("click", leaveRoom);
+  el.btnLeaveRoom?.addEventListener("click", leaveRoom);
 
   const copyCode = async () => {
     if (!currentRoomCode) return;
@@ -681,37 +681,39 @@ function bindEvents() {
       showToast(`Mã phòng: ${currentRoomCode}`, "info");
     }
   };
-  el.roomCodeBadge.addEventListener("click", copyCode);
-  el.btnCopyCode.addEventListener("click", (e) => {
+  el.roomCodeBadge?.addEventListener("click", copyCode);
+  el.btnCopyCode?.addEventListener("click", (e) => {
     e.stopPropagation();
     copyCode();
   });
 
-  el.btnMuteHub.addEventListener("click", () => {
-    audio.unlock();
-    audio.toggleMute();
-    syncMuteUI();
+  el.btnMuteHub?.addEventListener("click", () => {
+    try {
+      audio.unlock();
+      audio.toggleMute();
+      syncMuteUI();
+    } catch {}
   });
 }
 
 function init() {
+  bindEvents();
   syncMuteUI();
   renderSelfPill();
   renderRoomControls();
   renderSlots();
   renderGames();
-  bindEvents();
 
   if (myName) {
-    el.nameModal.classList.add("hidden");
-    audio.setScene("lobby");
+    el.nameModal?.classList.add("hidden");
+    try { audio.setScene("lobby"); } catch {}
     const savedRoom = sessionStorage.getItem("sahe_room");
     if (savedRoom) {
       joinRoom(savedRoom);
     }
   } else {
-    el.nameModal.classList.remove("hidden");
-    el.playerNameInput.focus();
+    el.nameModal?.classList.remove("hidden");
+    el.playerNameInput?.focus();
   }
 }
 
