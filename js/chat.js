@@ -68,7 +68,7 @@ export function createRoomChat() {
 
     const entries = Object.entries(data)
       .sort((a, b) => (a[1]?.ts || 0) - (b[1]?.ts || 0))
-      .slice(-60); // Giữ tối đa 60 tin gần nhất trên màn hình
+      .slice(-60);
 
     const newestKey = entries.length ? entries[entries.length - 1][0] : null;
     if (lastSeenKey && newestKey && newestKey !== lastSeenKey && !isOpen) {
