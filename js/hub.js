@@ -19,9 +19,10 @@ import { audio } from "./audio.js";
 import { mountCaro, forfeitPlayerInCaro } from "../games/caro/caro.js";
 import { mountUno, forfeitPlayerInUno } from "../games/uno/uno.js";
 import { createRoomChat } from "./chat.js";
+
+// Khởi tạo khung chat realtime (chỉ khởi tạo, chưa kết nối phòng)
 const roomChat = createRoomChat();
-roomChat.connect(currentRoomCode, { pid: myPid, name: myName, slot: mySlot });
-roomChat.disconnect();
+
 // Danh sách game trên Hub (sau này thêm game mới chỉ cần bổ sung phần tử vào đây)
 const GAMES = [
   {
@@ -403,6 +404,7 @@ function attachRoomListener(code) {
     mySlot = foundSlot;
     roomActiveGame = data.activeGame || "lobby";
 
+    roomChat.updateSelf({ pid: myPid, name: myName, slot: mySlot });
     renderSelfPill();
     renderRoomControls();
     renderSlots();
@@ -437,6 +439,7 @@ function cleanupLocalRoomState() {
     disconnectRef.cancel().catch(() => {});
     disconnectRef = null;
   }
+  roomChat.disconnect();
   unmountActiveGame();
   currentRoomCode = null;
   mySlot = null;
@@ -458,230 +461,4 @@ async function createRoom() {
     let code = "";
     for (let attempt = 0; attempt < 6; attempt++) {
       const candidate = generateRoomCode(6);
-      const existsSnap = await get(ref(db, `rooms/${candidate}/createdAt`));
-      if (!existsSnap.exists()) {
-        code = candidate;
-        break;
-      }
-    }
-    if (!code) throw new Error("Không tạo được mã phòng duy nhất");
-
-    await set(ref(db, `rooms/${code}`), {
-      createdAt: serverNow(),
-      activeGame: "lobby",
-      slots: {
-        s1: { pid: myPid, name: myName, joinedAt: serverNow() },
-      },
-    });
-
-    currentRoomCode = code;
-    mySlot = 1;
-    sessionStorage.setItem("sahe_room", code);
-    registerDisconnectHandler(code, 1);
-    attachRoomListener(code);
-    showToast(`Đã tạo phòng ${code}! Gửi mã này cho bạn bè nhé.`, "success");
-  } catch (err) {
-    console.error(err);
-    el.btnCreateRoom.disabled = false;
-    showToast("Lỗi tạo phòng. Vui lòng kiểm tra Firebase Realtime Database Rules!", "error");
-  }
-}
-
-async function joinRoom(rawCode) {
-  if (!myName) return;
-  audio.unlock();
-  audio.playClick();
-
-  const code = String(rawCode || "").trim().toUpperCase();
-  if (!code) {
-    showToast("Vui lòng nhập mã phòng!", "warn");
-    return;
-  }
-
-  try {
-    const existsSnap = await get(ref(db, `rooms/${code}/createdAt`));
-    if (!existsSnap.exists()) {
-      if (sessionStorage.getItem("sahe_room") === code) {
-        sessionStorage.removeItem("sahe_room");
-      }
-      showToast(`Không tìm thấy phòng "${code}".`, "error");
-      return;
-    }
-
-    let assignedSlot = null;
-    let isFull = false;
-
-    const result = await runTransaction(ref(db, `rooms/${code}/slots`), (current) => {
-      assignedSlot = null;
-      isFull = false;
-
-      const obj = {};
-      if (current) {
-        for (let i = 1; i <= 4; i++) {
-          if (current[`s${i}`]) obj[`s${i}`] = current[`s${i}`];
-        }
-      }
-
-      // Kiểm tra nếu đã ở trong phòng sẵn (vd: reload trang)
-      for (let i = 1; i <= 4; i++) {
-        if (obj[`s${i}`] && obj[`s${i}`].pid === myPid) {
-          assignedSlot = i;
-          obj[`s${i}`].name = myName;
-          return obj;
-        }
-      }
-
-      // Luôn điền vào vị trí trống có số thứ tự nhỏ nhất (lấp chỗ người vừa thoát)
-      for (let i = 1; i <= 4; i++) {
-        if (!obj[`s${i}`]) {
-          assignedSlot = i;
-          obj[`s${i}`] = { pid: myPid, name: myName, joinedAt: serverNow() };
-          return obj;
-        }
-      }
-
-      isFull = true;
-      return; // Hủy transaction nếu đầy 4 người
-    });
-
-    if (isFull || !result.committed || !assignedSlot) {
-      if (isFull) {
-        showToast("Phòng đã đủ 4/4 người chơi!", "warn");
-      } else {
-        showToast("Không thể vào phòng lúc này. Thử lại nhé!", "warn");
-      }
-      return;
-    }
-
-    currentRoomCode = code;
-    mySlot = assignedSlot;
-    sessionStorage.setItem("sahe_room", code);
-    el.joinRoomInput.value = "";
-    registerDisconnectHandler(code, assignedSlot);
-    attachRoomListener(code);
-    showToast(`Đã vào phòng ${code} — Ô ${assignedSlot} (${SLOT_META[assignedSlot].label})!`, "success");
-  } catch (err) {
-    console.error(err);
-    showToast("Lỗi khi vào phòng. Thử lại nhé!", "error");
-  }
-}
-
-async function leaveRoom() {
-  if (!currentRoomCode || !mySlot) return;
-  audio.unlock();
-  audio.playClick();
-
-  const code = currentRoomCode;
-  const slot = mySlot;
-
-  try {
-    if (disconnectRef) {
-      await disconnectRef.cancel().catch(() => {});
-      disconnectRef = null;
-    }
-    if (roomUnsub) {
-      roomUnsub();
-      roomUnsub = null;
-    }
-
-    // Xử thua trận đang chơi nếu thoát giữa chừng
-    await forfeitPlayerInCaro(code, slot).catch(() => {});
-    await forfeitPlayerInUno(code, slot).catch(() => {});
-    // Xóa trạng thái sẵn sàng nếu đang ở màn chờ Caro
-    await remove(ref(db, `rooms/${code}/caro/ready/${slotKey(slot)}`)).catch(() => {});
-
-    // Xóa đúng vị trí slot này (KHÔNG dồn thứ tự của người chơi khác)
-    let roomEmpty = false;
-    await runTransaction(ref(db, `rooms/${code}/slots`), (current) => {
-      roomEmpty = false;
-      if (!current) {
-        roomEmpty = true;
-        return null;
-      }
-      const next = { ...current };
-      if (next[slotKey(slot)]?.pid === myPid) {
-        delete next[slotKey(slot)];
-      }
-      const stillHasPlayers = [1, 2, 3, 4].some((i) => !!next[`s${i}`]);
-      if (!stillHasPlayers) {
-        roomEmpty = true;
-        return null;
-      }
-      return next;
-    });
-
-    if (roomEmpty) {
-      await remove(ref(db, `rooms/${code}`)).catch(() => {});
-    }
-
-    cleanupLocalRoomState();
-    showToast("Bạn đã rời phòng.", "info");
-  } catch (err) {
-    console.error(err);
-    cleanupLocalRoomState();
-  }
-}
-
-// Gắn sự kiện giao diện
-el.nameForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const val = el.playerNameInput.value.trim();
-  if (val.length < 1 || val.length > 20) {
-    el.nameError.textContent = "Vui lòng nhập tên từ 1 đến 20 ký tự.";
-    el.nameError.classList.remove("hidden");
-    return;
-  }
-  myName = val;
-  sessionStorage.setItem("sahe_name", myName);
-  el.nameError.classList.add("hidden");
-  el.nameModal.classList.add("hidden");
-  audio.unlock();
-  audio.playClick();
-  renderSelfPill();
-
-  const savedRoom = sessionStorage.getItem("sahe_room");
-  if (savedRoom) joinRoom(savedRoom);
-});
-
-el.btnCreateRoom.addEventListener("click", createRoom);
-
-el.joinRoomForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  joinRoom(el.joinRoomInput.value);
-});
-
-el.btnLeaveRoom.addEventListener("click", leaveRoom);
-
-el.roomCodeBadge.addEventListener("click", async () => {
-  if (!currentRoomCode) return;
-  audio.playClick();
-  try {
-    await navigator.clipboard.writeText(currentRoomCode);
-    showToast(`Đã sao chép mã phòng: ${currentRoomCode}`, "success");
-  } catch {
-    showToast(`Mã phòng: ${currentRoomCode}`, "info");
-  }
-});
-
-el.btnMuteHub.addEventListener("click", () => {
-  audio.toggleMute();
-});
-
-window.addEventListener("sahe:mute", syncMuteUI);
-
-// Khởi tạo giao diện ban đầu
-renderGames();
-renderSlots();
-renderRoomControls();
-syncMuteUI();
-
-if (myName) {
-  el.nameModal.classList.add("hidden");
-  renderSelfPill();
-  const savedRoom = sessionStorage.getItem("sahe_room");
-  if (savedRoom) joinRoom(savedRoom);
-  document.addEventListener("pointerdown", () => audio.unlock(), { once: true });
-} else {
-  el.nameModal.classList.remove("hidden");
-  el.playerNameInput.focus();
-}
+      const
