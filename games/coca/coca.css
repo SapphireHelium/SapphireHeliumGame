@@ -1,0 +1,485 @@
+/* ===== CỜ CÁ NGỰA CHIBI — SapphireXHelium / SaHePlayGame ===== */
+.ccn-root {
+  --ccn-panel: rgba(12, 22, 48, 0.82);
+  --ccn-border: rgba(148, 184, 255, 0.22);
+  --ccn-text: #f8fafc;
+  --ccn-muted: #94a3b8;
+
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 1180px;
+  margin: 0 auto;
+  color: var(--ccn-text);
+  font-family: inherit;
+  user-select: none;
+}
+
+.ccn-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: var(--ccn-panel);
+  border: 1px solid var(--ccn-border);
+  backdrop-filter: blur(14px);
+}
+
+.ccn-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ccn-title-group h2 {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 1.25rem;
+  background: linear-gradient(135deg, #fde047, #60a5fa, #f472b6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.ccn-pill {
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  color: #fde047;
+}
+
+.ccn-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* --- Màn hình thiết lập --- */
+.ccn-setup-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 16px;
+}
+
+.ccn-panel {
+  padding: 20px;
+  border-radius: 20px;
+  background: var(--ccn-panel);
+  border: 1px solid var(--ccn-border);
+  backdrop-filter: blur(14px);
+}
+
+.ccn-panel h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 14px;
+  color: #e2e8f0;
+}
+
+.ccn-opt-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.ccn-opt-btn {
+  flex: 1;
+  min-width: 140px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 2px solid rgba(148, 184, 255, 0.25);
+  background: rgba(5, 10, 24, 0.65);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  text-align: center;
+}
+
+.ccn-opt-btn small {
+  display: block;
+  margin-top: 4px;
+  font-weight: 600;
+  font-size: 0.74rem;
+  color: #94a3b8;
+}
+
+.ccn-opt-btn.active {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.85), rgba(29, 78, 216, 0.9));
+  border-color: #facc15;
+  color: #fff;
+  box-shadow: 0 8px 22px rgba(37, 99, 235, 0.35);
+}
+
+.ccn-opt-btn.active small {
+  color: #fef08a;
+}
+
+.ccn-opt-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.ccn-player-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.ccn-player-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(5, 10, 24, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ccn-player-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+}
+
+.ccn-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+}
+
+/* --- Khu vực bàn cờ --- */
+.ccn-arena {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: 16px;
+  align-items: start;
+}
+
+.ccn-board-wrap {
+  padding: 14px;
+  border-radius: 22px;
+  background: rgba(8, 15, 36, 0.88);
+  border: 1px solid rgba(250, 204, 21, 0.28);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.ccn-board {
+  position: relative;
+  width: min(92vw, 600px);
+  aspect-ratio: 1 / 1;
+  background: linear-gradient(145deg, #fef9ec, #f3e8d2);
+  border-radius: 18px;
+  border: 4px solid #b45309;
+  box-shadow: inset 0 0 24px rgba(180, 83, 9, 0.18), 0 12px 30px rgba(0, 0, 0, 0.4);
+  display: grid;
+  grid-template-columns: repeat(15, 1fr);
+  grid-template-rows: repeat(15, 1fr);
+  padding: 6px;
+  gap: 1px;
+  overflow: hidden;
+}
+
+/* Ô đường đua */
+.ccn-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1.5px solid rgba(120, 53, 15, 0.25);
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: rgba(120, 53, 15, 0.55);
+}
+
+.ccn-cell.is-start-1 { background: #dbeafe; border-color: #2563eb; }
+.ccn-cell.is-start-2 { background: #fee2e2; border-color: #dc2626; }
+.ccn-cell.is-start-3 { background: #fef9c3; border-color: #ca8a04; }
+.ccn-cell.is-start-4 { background: #dcfce7; border-color: #16a34a; }
+
+.ccn-cell.is-home-1 { background: #3b82f6; border-color: #1d4ed8; color: #fff; }
+.ccn-cell.is-home-2 { background: #ef4444; border-color: #b91c1c; color: #fff; }
+.ccn-cell.is-home-3 { background: #facc15; border-color: #ca8a04; color: #422006; }
+.ccn-cell.is-home-4 { background: #22c55e; border-color: #15803d; color: #fff; }
+
+.ccn-cell.is-center {
+  border-radius: 10px;
+  background: radial-gradient(circle, #fde047, #f59e0b);
+  border: 2px solid #92400e;
+  color: #451a03;
+  font-size: 0.85rem;
+}
+
+/* 4 Chuồng góc */
+.ccn-yard {
+  position: relative;
+  border-radius: 14px;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.14);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 8px;
+  padding: 10%;
+  place-items: center;
+}
+
+.ccn-yard-1 { background: linear-gradient(145deg, #60a5fa, #2563eb); grid-area: 1 / 1 / 6 / 6; }
+.ccn-yard-2 { background: linear-gradient(145deg, #f87171, #dc2626); grid-area: 1 / 11 / 6 / 16; }
+.ccn-yard-3 { background: linear-gradient(145deg, #fde047, #eab308); grid-area: 11 / 11 / 16 / 16; }
+.ccn-yard-4 { background: linear-gradient(145deg, #4ade80, #16a34a); grid-area: 11 / 1 / 16 / 6; }
+
+.ccn-yard-slot {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.88);
+  border: 2px dashed rgba(0, 0, 0, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+/* Lớp đặt quân ngựa chibi */
+.ccn-piece {
+  position: relative;
+  width: 96%;
+  height: 96%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+  z-index: 4;
+  transition: transform 0.18s ease, filter 0.18s ease;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.35));
+}
+
+.ccn-piece svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ccn-piece.is-selectable {
+  cursor: pointer;
+  z-index: 12;
+  animation: ccnBounce 0.72s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 8px #facc15) drop-shadow(0 4px 5px rgba(0, 0, 0, 0.45));
+}
+
+.ccn-piece.is-selectable:hover {
+  transform: scale(1.22) translateY(-3px);
+}
+
+.ccn-piece.is-hop {
+  animation: ccnHop 0.2s ease;
+}
+
+@keyframes ccnBounce {
+  from { transform: translateY(0) scale(1.04); }
+  to { transform: translateY(-6px) scale(1.16); }
+}
+
+@keyframes ccnHop {
+  0% { transform: scale(1) translateY(0); }
+  50% { transform: scale(1.25) translateY(-8px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+/* Xúc xắc & Cột điều khiển */
+.ccn-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ccn-dice-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--ccn-panel);
+  border: 1px solid var(--ccn-border);
+  text-align: center;
+}
+
+.ccn-dice-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.ccn-die {
+  width: 62px;
+  height: 62px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #ffffff, #e2e8f0);
+  border: 2px solid #94a3b8;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.12);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: 8px;
+  place-items: center;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.ccn-die.is-rolling {
+  animation: ccnRoll 0.45s linear infinite;
+}
+
+.ccn-die.is-used {
+  opacity: 0.42;
+  filter: grayscale(0.5);
+}
+
+.ccn-die.is-active {
+  border-color: #facc15;
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.55);
+}
+
+@keyframes ccnRoll {
+  0% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(15deg) scale(1.08); }
+  50% { transform: rotate(0deg) scale(0.95); }
+  75% { transform: rotate(-15deg) scale(1.08); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+.ccn-pip {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #0f172a;
+}
+
+.ccn-die[data-val="1"] .ccn-pip {
+  width: 14px;
+  height: 14px;
+  background: #dc2626;
+}
+
+.ccn-log {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(5, 10, 24, 0.68);
+  border: 1px solid rgba(148, 184, 255, 0.16);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #e2e8f0;
+  text-align: center;
+  min-height: 40px;
+}
+
+.ccn-turn-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ccn-turn-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(5, 10, 24, 0.58);
+  border: 1.5px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.85rem;
+}
+
+.ccn-turn-item.is-turn {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.12);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.22);
+}
+
+.ccn-die-choice {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* Modal chiến thắng */
+.ccn-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: rgba(2, 6, 23, 0.8);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.ccn-modal {
+  width: min(440px, 100%);
+  padding: 26px 22px;
+  border-radius: 22px;
+  background: rgba(15, 27, 58, 0.96);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+.ccn-modal h3 {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #fde047;
+  margin-bottom: 8px;
+}
+
+.ccn-modal-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 940px) {
+  .ccn-setup-grid,
+  .ccn-arena {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .ccn-board {
+    padding: 3px;
+    border-width: 3px;
+  }
+  .ccn-cell {
+    font-size: 0.48rem;
+  }
+  .ccn-die {
+    width: 52px;
+    height: 52px;
+  }
+}
