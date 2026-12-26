@@ -123,6 +123,32 @@
     <main id="gameMount" class="game-mount hidden"></main>
   </div>
 
+
+  <!-- Nút mở & Khung trò chuyện realtime trong phòng -->
+  <button id="chatFab" class="chat-fab hidden" type="button" aria-label="Mở trò chuyện">
+    <span>💬 Chat</span>
+    <span id="chatUnreadBadge" class="chat-badge hidden">0</span>
+  </button>
+
+  <aside id="chatPanel" class="chat-panel hidden" aria-label="Trò chuyện trong phòng">
+    <div class="chat-header">
+      <strong>Trò chuyện phòng</strong>
+      <button id="chatCloseBtn" class="chat-close-btn" type="button" aria-label="Đóng chat">✕</button>
+    </div>
+    <div id="chatMessages" class="chat-messages">
+      <div class="chat-empty">Chưa có tin nhắn nào. Hãy gửi lời chào nhé!</div>
+    </div>
+    <form id="chatForm" class="chat-form" autocomplete="off">
+      <input
+        id="chatInput"
+        type="text"
+        maxlength="240"
+        placeholder="Nhập tin nhắn..."
+      />
+      <button class="btn btn-gold" type="submit">Gửi</button>
+    </form>
+  </aside>
+
   <!-- Thông báo nổi -->
   <div id="toastContainer" class="toast-container"></div>
 
