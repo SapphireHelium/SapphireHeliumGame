@@ -24,7 +24,7 @@ const GAMES = [
   {
     id: "caro",
     title: "Cờ Caro Online",
-    desc: "BO3 · Bàn 3x3 & 15x15 · Luật chặn 2 đầu · Vòng tròn 3 người & Loại trực tiếp 4 người",
+    desc: "BO3 · Bàn 3x3 & 15x15 ·",
     players: "2 – 4 người chơi",
     playable: true,
     logoSvg: `
@@ -75,7 +75,7 @@ const GAMES = [
   {
     id: "uno",
     title: "Uno Cổ Điển",
-    desc: "Luật truyền thống 108 lá · Lá bài bo góc · Hô UNO & bắt lỗi +2",
+    desc: "- 108 lá -",
     players: "2 – 4 người chơi",
     playable: true,
     logoSvg: `
@@ -293,7 +293,7 @@ async function selectGame(gameId) {
     } else if (gameId === "uno") {
       const playerCount = [1, 2, 3, 4].filter((i) => !!roomSlots[i]).length;
       if (playerCount < 2 || playerCount > 4) {
-        showToast("Uno cần tối thiểu 2 người và tối đa 4 người trong phòng!", "warn");
+        showToast("Uno cần tối thiểu 2 người trong phòng!", "warn");
         return;
       }
       updates["uno"] = {
@@ -333,7 +333,7 @@ function mountSelectedGame(gameId) {
     if (!currentRoomCode) return;
     const hostSlot = getHostSlot();
     if (mySlot !== hostSlot) {
-      showToast("Chỉ người chơi có số thứ tự thấp nhất mới có thể đưa cả phòng về sảnh.", "warn");
+      showToast("Chỉ chủ phòng mới có thể đưa cả phòng về sảnh.", "warn");
       return;
     }
     await update(ref(db, `rooms/${currentRoomCode}`), { activeGame: "lobby" });
