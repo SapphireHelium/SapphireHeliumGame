@@ -20,11 +20,11 @@ const OBS = {
 const SPAWNS = { 1: [-16,-10], 2: [16,10], 3: [16,-10], 4: [-16,10] };
 const SKILLS = {
   stealth: { name: "Tàng hình", icon: "👻", rate: 15 },
-  missile: { name: "Tên lửa đạn đạo", icon: "🚀", rate: 15 },
+  missile: { name: "Tên lửa đạn đạo", icon: "🚀", rate: 5 },
   rail: { name: "Pháo điện từ", icon: "⚡", rate: 10, dmg: 100, speed: 70 },
   smg: { name: "Pháo tiểu liên", icon: "🔫", rate: 20, dmg: 30, speed: 34 },
   ap: { name: "Đạn xuyên giáp", icon: "💥", rate: 20, dmg: 70, speed: 26 },
-  repair: { name: "Sửa chữa", icon: "🔧", rate: 20 },
+  repair: { name: "Sửa chữa", icon: "🔧",rate: 30 },
 };
 const SHELL = { dmg: 20, speed: 24 };
 
