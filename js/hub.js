@@ -329,6 +329,16 @@ function mountSelectedGame(gameId) {
   el.lobbySection.classList.add("hidden");
   el.gameMount.classList.remove("hidden");
 
+  const commonBackToLobby = async () => {
+    if (!currentRoomCode) return;
+    const hostSlot = getHostSlot();
+    if (mySlot !== hostSlot) {
+      showToast("Chỉ người chơi có số thứ tự thấp nhất mới có thể đưa cả phòng về sảnh.", "warn");
+      return;
+    }
+    await update(ref(db, `rooms/${currentRoomCode}`), { activeGame: "lobby" });
+  };
+
   if (gameId === "caro") {
     mountedGameId = "caro";
     mountedGame = mountCaro(el.gameMount, {
@@ -339,15 +349,7 @@ function mountSelectedGame(gameId) {
       getSlots: () => ({ ...roomSlots }),
       getHostSlot: () => getHostSlot(),
       showToast,
-      onBackToLobby: async () => {
-        if (!currentRoomCode) return;
-        const hostSlot = getHostSlot();
-        if (mySlot !== hostSlot) {
-          showToast("Chỉ người chơi có số thứ tự thấp nhất mới có thể đưa cả phòng về sảnh.", "warn");
-          return;
-        }
-        await update(ref(db, `rooms/${currentRoomCode}`), { activeGame: "lobby" });
-      },
+      onBackToLobby: commonBackToLobby,
     });
   } else if (gameId === "uno") {
     mountedGameId = "uno";
@@ -358,16 +360,9 @@ function mountSelectedGame(gameId) {
       myName,
       getSlots: () => ({ ...roomSlots }),
       getHostSlot: () => getHostSlot(),
+      isMuted: () => audio.isMuted(),
       showToast,
-      onBackToLobby: async () => {
-        if (!currentRoomCode) return;
-        const hostSlot = getHostSlot();
-        if (mySlot !== hostSlot) {
-          showToast("Chỉ người chơi có số thứ tự thấp nhất mới có thể đưa cả phòng về sảnh.", "warn");
-          return;
-        }
-        await update(ref(db, `rooms/${currentRoomCode}`), { activeGame: "lobby" });
-      },
+      onBackToLobby: commonBackToLobby,
     });
   }
 }
@@ -503,6 +498,9 @@ async function joinRoom(rawCode) {
   try {
     const existsSnap = await get(ref(db, `rooms/${code}/createdAt`));
     if (!existsSnap.exists()) {
+      if (sessionStorage.getItem("sahe_room") === code) {
+        sessionStorage.removeItem("sahe_room");
+      }
       showToast(`Không tìm thấy phòng "${code}".`, "error");
       return;
     }
@@ -510,7 +508,10 @@ async function joinRoom(rawCode) {
     let assignedSlot = null;
     let isFull = false;
 
-    await runTransaction(ref(db, `rooms/${code}/slots`), (current) => {
+    const result = await runTransaction(ref(db, `rooms/${code}/slots`), (current) => {
+      assignedSlot = null;
+      isFull = false;
+
       const obj = {};
       if (current) {
         for (let i = 1; i <= 4; i++) {
@@ -540,8 +541,12 @@ async function joinRoom(rawCode) {
       return; // Hủy transaction nếu đầy 4 người
     });
 
-    if (isFull || !assignedSlot) {
-      showToast("Phòng đã đủ 4/4 người chơi!", "warn");
+    if (isFull || !result.committed || !assignedSlot) {
+      if (isFull) {
+        showToast("Phòng đã đủ 4/4 người chơi!", "warn");
+      } else {
+        showToast("Không thể vào phòng lúc này. Thử lại nhé!", "warn");
+      }
       return;
     }
 
@@ -585,6 +590,7 @@ async function leaveRoom() {
     // Xóa đúng vị trí slot này (KHÔNG dồn thứ tự của người chơi khác)
     let roomEmpty = false;
     await runTransaction(ref(db, `rooms/${code}/slots`), (current) => {
+      roomEmpty = false;
       if (!current) {
         roomEmpty = true;
         return null;
