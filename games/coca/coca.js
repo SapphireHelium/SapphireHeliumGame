@@ -1,6 +1,6 @@
 /**
  * games/coca/coca.js — Cờ Cá Ngựa Tiêu Chuẩn (2–4 người, 1 hoặc 2 xúc xắc)
- * Quân ngựa Chibi SVG + Âm thanh đi từng ô / đá quân / về đích (Web Audio API)
+ * Phiên bản nâng cấp: Quân ngựa Chibi tráng men bóng + Vương miện về đích + VFX (bật nhảy, bụi, đá quân)
  */
 import {
   db,
@@ -15,28 +15,156 @@ import {
 } from "../../js/firebase-config.js";
 import { audio } from "../../js/audio.js";
 
-// Đường đua 56 ô chuẩn đối xứng 4 hướng trên lưới 15x15 (mỗi cạnh 14 ô)
-const RING = [
-  // Cánh Xanh dương (slot 1 - index 0: [7,2] -> [7,6] -> lên [1,7] -> [1,8])
-  [7, 2], [7, 3], [7, 4], [7, 5], [7, 6], [6, 7],
-  [5, 7], [4, 7], [3, 7], [2, 7], [1, 7], [1, 8],
-  [1, 9], [2, 9],
-  // Cánh Đỏ (slot 2 - index 14: [3,9] -> [6,9] -> phải [7,15] -> [8,15])
-  [3, 9], [4, 9], [5, 9], [6, 9], [7, 10], [7, 11],
-  [7, 12], [7, 13], [7, 14], [7, 15], [8, 15], [9, 15],
-  [9, 14], [9, 13],
-  // Cánh Vàng (slot 3 - index 28: [9,12] -> [9,10] -> xuống [15,9] -> [15,8])
-  [9, 12], [9, 11], [9, 10], [10, 9], [11, 9], [12, 9],
-  [13, 9], [14, 9], [15, 9], [15, 8], [15, 7], [14, 7],
-  [13, 7], [12, 7],
-  // Cánh Xanh lá (slot 4 - index 42: [11,7] -> [10,7] -> trái [9,1] -> [8,1] -> [7,1])
-  [11, 7], [10, 7], [9, 6], [9, 5], [9, 4], [9, 3],
-  [9, 2], [9, 1], [8, 1], [7, 1], [7, 2], [7, 3], // dự phòng khép vòng an toàn
-].slice(0, 56);
+// Tự động nhúng CSS hiệu ứng nâng cao cho Cờ Cá Ngựa
+function injectCocaVfxStyles() {
+  if (document.getElementById("ccn-vfx-styles")) return;
+  const style = document.createElement("style");
+  style.id = "ccn-vfx-styles";
+  style.textContent = `
+    .ccn-piece {
+      position: relative;
+      width: 92%;
+      height: 92%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 4;
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s ease;
+      filter: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.45));
+      user-select: none;
+    }
+    .ccn-piece svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+    .ccn-piece.is-selectable {
+      cursor: pointer;
+      animation: ccnFloatSelectable 1.1s ease-in-out infinite;
+      filter: drop-shadow(0 0 8px rgba(253, 224, 71, 0.95)) drop-shadow(0 6px 6px rgba(0, 0, 0, 0.45));
+      z-index: 8;
+    }
+    .ccn-piece.is-selectable:hover {
+      transform: scale(1.18) translateY(-4px);
+    }
+    .ccn-piece.is-home-crowned {
+      filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.9)) drop-shadow(0 4px 5px rgba(0, 0, 0, 0.4));
+    }
+    .ccn-home-aura {
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(254, 240, 138, 0.55) 0%, rgba(250, 204, 21, 0.18) 55%, transparent 72%);
+      animation: ccnAuraPulse 1.8s ease-in-out infinite;
+      pointer-events: none;
+      z-index: -1;
+    }
+    .ccn-piece.is-hop-anim {
+      animation: ccnBounceHop 0.42s cubic-bezier(0.28, 0.84, 0.42, 1);
+      z-index: 15;
+    }
+    .ccn-piece.is-kick-anim {
+      animation: ccnKickLunge 0.5s ease-out;
+      z-index: 20;
+    }
+    .ccn-piece.is-home-anim {
+      animation: ccnHomeCelebrate 0.75s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 18;
+    }
+    .ccn-vfx-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 25;
+      overflow: visible;
+    }
+    .ccn-dust {
+      position: absolute;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fef08a 0%, #e2e8f0 70%, transparent 100%);
+      left: 50%;
+      bottom: 10%;
+      animation: ccnDustBurst 0.55s ease-out forwards;
+    }
+    .ccn-shockwave {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 24px;
+      height: 24px;
+      margin-left: -12px;
+      margin-top: -12px;
+      border-radius: 50%;
+      border: 3px solid #fde047;
+      box-shadow: 0 0 12px #fb7185, inset 0 0 8px #fde047;
+      animation: ccnShockwave 0.55s ease-out forwards;
+    }
+    .ccn-kick-badge {
+      position: absolute;
+      left: 50%;
+      top: -14px;
+      transform: translateX(-50%);
+      font-size: 0.68rem;
+      font-weight: 900;
+      color: #fff;
+      background: linear-gradient(135deg, #ef4444, #f59e0b);
+      padding: 1px 6px;
+      border-radius: 99px;
+      border: 1px solid #fef08a;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+      animation: ccnPopBadge 0.85s ease-out forwards;
+    }
+
+    @keyframes ccnFloatSelectable {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-5px) scale(1.06); }
+    }
+    @keyframes ccnAuraPulse {
+      0%, 100% { transform: scale(0.92); opacity: 0.65; }
+      50% { transform: scale(1.18); opacity: 1; }
+    }
+    @keyframes ccnBounceHop {
+      0% { transform: translateY(0) scale(1, 1); }
+      30% { transform: translateY(-16px) scale(0.92, 1.12); }
+      60% { transform: translateY(-6px) scale(1.08, 0.92); }
+      82% { transform: translateY(-11px) scale(0.97, 1.04); }
+      100% { transform: translateY(0) scale(1, 1); }
+    }
+    @keyframes ccnKickLunge {
+      0% { transform: translate(0, 0) scale(1) rotate(0deg); }
+      25% { transform: translate(-8px, -12px) scale(1.22) rotate(-14deg); }
+      55% { transform: translate(10px, -4px) scale(1.28) rotate(12deg); }
+      100% { transform: translate(0, 0) scale(1) rotate(0deg); }
+    }
+    @keyframes ccnHomeCelebrate {
+      0% { transform: scale(0.8) translateY(6px); }
+      40% { transform: scale(1.32) translateY(-14px); }
+      70% { transform: scale(0.96) translateY(-2px); }
+      100% { transform: scale(1) translateY(0); }
+    }
+    @keyframes ccnDustBurst {
+      0% { transform: translate(-50%, 0) scale(0.6); opacity: 0.95; }
+      100% { transform: translate(calc(-50% + var(--dx, 0px)), var(--dy, -14px)) scale(1.4); opacity: 0; }
+    }
+    @keyframes ccnShockwave {
+      0% { transform: scale(0.5); opacity: 1; }
+      100% { transform: scale(2.8); opacity: 0; }
+    }
+    @keyframes ccnPopBadge {
+      0% { transform: translate(-50%, 6px) scale(0.5); opacity: 0; }
+      25% { transform: translate(-50%, -6px) scale(1.15); opacity: 1; }
+      100% { transform: translate(-50%, -22px) scale(0.95); opacity: 0; }
+    }
+  `;
+  document.head.appendChild(style);
+}
 
 const RING_LEN = 56;
 
-// Vị trí ô xuất phát chuẩn trên 56 ô
+// Đường đua 56 ô chuẩn đối xứng 4 hướng trên lưới 15x15
 const REAL_RING = [
   [7, 2], [7, 3], [7, 4], [7, 5], [7, 6], [7, 7],
   [6, 7], [5, 7], [4, 7], [3, 7], [2, 7], [1, 7],
@@ -67,42 +195,119 @@ const HOME_COLS = {
   4: [[14, 8], [13, 8], [12, 8], [11, 8], [10, 8], [9, 8]],
 };
 
+// Bảng màu chất liệu bóng (Sứ tráng men / Nhựa cao cấp / Kim loại ánh kim)
 const HORSE_COLORS = {
-  1: { body: "#3b82f6", dark: "#1d4ed8", mane: "#fde047", cheek: "#93c5fd" },
-  2: { body: "#ef4444", dark: "#b91c1c", mane: "#fef08a", cheek: "#fca5a5" },
-  3: { body: "#facc15", dark: "#ca8a04", mane: "#fb923c", cheek: "#fef08a" },
-  4: { body: "#22c55e", dark: "#15803d", mane: "#fde047", cheek: "#86efac" },
+  1: { body: "#3b82f6", light: "#93c5fd", dark: "#1d4ed8", rim: "#e0f2fe", mane: "#fde047", scarf: "#0ea5e9" },
+  2: { body: "#ef4444", light: "#fca5a5", dark: "#991b1b", rim: "#fee2e2", mane: "#fef08a", scarf: "#f97316" },
+  3: { body: "#facc15", light: "#fef08a", dark: "#a16207", rim: "#fef9c3", mane: "#fb923c", scarf: "#eab308" },
+  4: { body: "#22c55e", light: "#86efac", dark: "#166534", rim: "#dcfce7", mane: "#fde047", scarf: "#10b981" },
 };
 
-// Quân ngựa Chibi SVG đáng yêu
-function chibiHorseSvg(slot) {
+// Quân ngựa Chibi SVG cao cấp (hiệu ứng bóng tráng men, viền phát sáng, giáp/khăn & vương miện về đích)
+function chibiHorseSvg(slot, isCrowned = false) {
   const c = HORSE_COLORS[slot] || HORSE_COLORS[1];
+  const uid = `h${slot}${isCrowned ? "c" : ""}`;
   return `
     <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <!-- Đế tròn -->
-      <ellipse cx="32" cy="56" rx="18" ry="6" fill="rgba(0,0,0,0.28)"/>
-      <ellipse cx="32" cy="54" rx="16" ry="5" fill="${c.dark}" stroke="#ffffff" stroke-width="2"/>
+      <defs>
+        <radialGradient id="body-${uid}" cx="35%" cy="28%" r="72%">
+          <stop offset="0%" stop-color="${c.light}"/>
+          <stop offset="48%" stop-color="${c.body}"/>
+          <stop offset="100%" stop-color="${c.dark}"/>
+        </radialGradient>
+        <linearGradient id="base-${uid}" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="${c.light}"/>
+          <stop offset="50%" stop-color="${c.dark}"/>
+          <stop offset="100%" stop-color="#0f172a"/>
+        </linearGradient>
+        <linearGradient id="gold-${uid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#fef08a"/>
+          <stop offset="55%" stop-color="#facc15"/>
+          <stop offset="100%" stop-color="#b45309"/>
+        </linearGradient>
+      </defs>
+
+      <!-- Đổ bóng mềm xuống mặt bàn -->
+      <ellipse cx="32" cy="57" rx="19" ry="5.5" fill="rgba(0,0,0,0.34)"/>
+      <!-- Đế tròn kim loại / sứ bóng -->
+      <ellipse cx="32" cy="54" rx="16.5" ry="5.2" fill="url(#base-${uid})" stroke="${c.rim}" stroke-width="1.8"/>
+      <ellipse cx="32" cy="52.6" rx="12.5" ry="2.6" fill="${c.light}" opacity="0.28"/>
+
       <!-- Bờm sau -->
-      <path d="M22 18 C12 20, 10 34, 18 42 C16 32, 20 26, 26 24 Z" fill="${c.mane}" stroke="${c.dark}" stroke-width="2" stroke-linejoin="round"/>
-      <!-- Thân nhỏ chibi -->
-      <path d="M20 52 C20 38, 24 32, 32 32 C40 32, 44 38, 44 52 Z" fill="${c.body}" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M22 18 C11 20, 9 34, 18 42 C16 32, 20 26, 26 24 Z" fill="${c.mane}" stroke="${c.dark}" stroke-width="1.8" stroke-linejoin="round"/>
+
+      <!-- Thân chibi bóng -->
+      <path d="M20 51 C20 38, 24 32, 32 32 C40 32, 44 38, 44 51 Z" fill="url(#body-${uid})" stroke="${c.rim}" stroke-width="2" stroke-linejoin="round"/>
+      <!-- Khăn choàng / giáp cổ theo chủ đề -->
+      <path d="M21 37 Q32 42 43 37 L42 42 Q32 47 22 42 Z" fill="${c.scarf}" stroke="${c.rim}" stroke-width="1.2"/>
+      <circle cx="32" cy="42.5" r="2.8" fill="url(#gold-${uid})" stroke="#78350f" stroke-width="0.9"/>
+
       <!-- Tai -->
-      <path d="M22 18 L18 6 L29 14 Z" fill="${c.body}" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
-      <path d="M35 14 L42 6 L40 18 Z" fill="${c.body}" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
-      <!-- Đầu chibi to tròn -->
-      <path d="M18 28 C18 14, 44 12, 48 24 C52 28, 52 36, 44 38 C36 40, 18 38, 18 28 Z" fill="${c.body}" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M22 18 L18 6 L29 14 Z" fill="url(#body-${uid})" stroke="${c.rim}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M35 14 L42 6 L40 18 Z" fill="url(#body-${uid})" stroke="${c.rim}" stroke-width="1.8" stroke-linejoin="round"/>
+
+      <!-- Đầu chibi to tròn tráng men -->
+      <path d="M18 28 C18 14, 44 12, 48 24 C52 28, 52 36, 44 38 C36 40, 18 38, 18 28 Z" fill="url(#body-${uid})" stroke="${c.rim}" stroke-width="2.2" stroke-linejoin="round"/>
+      <!-- Vệt phản chiếu ánh sáng bóng (glossy highlight) -->
+      <path d="M23 20 C27 16, 36 15, 41 18 C36 18, 28 19, 24 23 Z" fill="#ffffff" opacity="0.55"/>
+
       <!-- Mõm -->
-      <ellipse cx="45" cy="31" rx="7" ry="6" fill="#fef3c7" stroke="${c.dark}" stroke-width="1.6"/>
+      <ellipse cx="45" cy="31" rx="7" ry="6" fill="#fef3c7" stroke="${c.dark}" stroke-width="1.5"/>
       <circle cx="47" cy="30" r="1.4" fill="#78350f"/>
+
       <!-- Bờm mái -->
-      <path d="M22 16 C28 10, 38 12, 40 18 C34 16, 28 18, 24 22 Z" fill="${c.mane}" stroke="${c.dark}" stroke-width="1.5"/>
+      <path d="M22 16 C28 10, 38 12, 40 18 C34 16, 28 18, 24 22 Z" fill="${c.mane}" stroke="${c.dark}" stroke-width="1.4"/>
+
       <!-- Mắt to long lanh -->
       <circle cx="32" cy="25" r="4.8" fill="#0f172a"/>
-      <circle cx="30.5" cy="23.5" r="1.8" fill="#ffffff"/>
-      <circle cx="33.8" cy="26.5" r="0.9" fill="#ffffff"/>
+      <circle cx="30.5" cy="23.5" r="1.9" fill="#ffffff"/>
+      <circle cx="33.8" cy="26.6" r="0.95" fill="#ffffff"/>
       <!-- Má hồng -->
       <ellipse cx="26" cy="31" rx="3.4" ry="2" fill="#fb7185" opacity="0.72"/>
+
+      ${isCrowned ? `
+        <!-- Vương miện vàng khi đã vào ô đích an toàn -->
+        <g transform="translate(0, -2)">
+          <path d="M22 12 L24 4 L30 9 L32 2 L34 9 L40 4 L42 12 Z" fill="url(#gold-${uid})" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round"/>
+          <circle cx="24" cy="4" r="1.5" fill="#fef08a"/>
+          <circle cx="32" cy="2" r="1.7" fill="#fef08a"/>
+          <circle cx="40" cy="4" r="1.5" fill="#fef08a"/>
+        </g>
+      ` : ""}
     </svg>
+  `;
+}
+
+// Tạo HTML hạt bụi / sóng xung kích VFX
+function renderVfxMarkup(vfxType) {
+  if (!vfxType) return "";
+  if (vfxType === "kick") {
+    return `
+      <div class="ccn-vfx-layer">
+        <div class="ccn-shockwave"></div>
+        <div class="ccn-kick-badge">ĐÁ BAY!</div>
+        <span class="ccn-dust" style="--dx:-18px;--dy:-12px;"></span>
+        <span class="ccn-dust" style="--dx:18px;--dy:-10px;"></span>
+        <span class="ccn-dust" style="--dx:0px;--dy:-20px;"></span>
+      </div>
+    `;
+  }
+  if (vfxType === "home") {
+    return `
+      <div class="ccn-vfx-layer">
+        <div class="ccn-shockwave" style="border-color:#fde047;"></div>
+        <div class="ccn-kick-badge" style="background:linear-gradient(135deg,#eab308,#f59e0b);">ĐÍCH ★</div>
+        <span class="ccn-dust" style="--dx:-16px;--dy:-18px;"></span>
+        <span class="ccn-dust" style="--dx:16px;--dy:-18px;"></span>
+      </div>
+    `;
+  }
+  return `
+    <div class="ccn-vfx-layer">
+      <span class="ccn-dust" style="--dx:-12px;--dy:-6px;"></span>
+      <span class="ccn-dust" style="--dx:12px;--dy:-6px;"></span>
+      <span class="ccn-dust" style="--dx:0px;--dy:-10px;"></span>
+    </div>
   `;
 }
 
@@ -153,8 +358,7 @@ function renderDieHtml(val, extraCls = "", dieIdx = 0) {
   return `<div class="ccn-die ${extraCls}" data-val="${val}" data-die-idx="${dieIdx}">${cells}</div>`;
 }
 
-// Trạng thái 1 quân ngựa:
-// { state: "yard" | "track" | "home", pos: number }
+// Trạng thái 1 quân ngựa: { state: "yard" | "track" | "home", pos: number }
 function ringPosOf(slot, steps) {
   return (START_INDEX[slot] + steps) % RING_LEN;
 }
@@ -204,7 +408,6 @@ function isOccupiedByEnemyOnTrack(st, slot, targetRingIdx) {
   return null;
 }
 
-// Tính nước đi hợp lệ cho 1 quân với 1 giá trị xúc xắc
 function canMovePiece(st, slot, pieceIdx, dieVal) {
   const p = st.pieces?.[slot]?.[pieceIdx];
   if (!p) return null;
@@ -212,7 +415,6 @@ function canMovePiece(st, slot, pieceIdx, dieVal) {
   const isDouble = isDoubleRoll(st.dice || [], st.diceMode);
 
   if (p.state === "yard") {
-    // 1 xúc xắc: ra 1 hoặc 6 | 2 xúc xắc: ra 6 hoặc ra đôi
     const canSpawn = st.diceMode === 1
       ? (dieVal === 1 || dieVal === 6)
       : (dieVal === 6 || isDouble);
@@ -244,12 +446,10 @@ function canMovePiece(st, slot, pieceIdx, dieVal) {
         kick: isOccupiedByEnemyOnTrack(st, slot, rIdx),
       };
     }
-    // Vào cột đích (bậc 1..6)
     const homeTarget = nextSteps - RING_LEN + 1;
     if (homeTarget >= 1 && homeTarget <= 6) {
       if (isBlockedOnTrack(st, slot, p.pos, RING_LEN)) return null;
       const myPcs = st.pieces?.[slot] || [];
-      // Không được đứng trùng ô hoặc nhảy qua quân mình đang nằm ở ô thấp hơn/bằng
       for (const mp of myPcs) {
         if (mp.state === "home" && mp.pos <= homeTarget) return null;
       }
@@ -329,6 +529,8 @@ export async function forfeitPlayerInCoca(roomCode, leavingSlot) {
 }
 
 export function mountCoca(container, ctx) {
+  injectCocaVfxStyles();
+
   const { roomCode, showToast, onBackToLobby } = ctx;
   let slots = ctx.getSlots();
   let hostSlot = ctx.getHostSlot();
@@ -342,6 +544,10 @@ export function mountCoca(container, ctx) {
   let initialSnapLoaded = false;
   let unsub = null;
   let destroyed = false;
+
+  // Trạng thái VFX tạm thời cho quân vừa đi / đá / về đích
+  let activeVfx = null; // { slot, pieceIdx, type: "step" | "kick" | "home" }
+  let vfxTimer = null;
 
   const getPresentSlots = () => [1, 2, 3, 4].filter((i) => !!slots[i]);
   const nameOf = (s) => slots[s]?.name || `Ô ${s}`;
@@ -472,19 +678,23 @@ export function mountCoca(container, ctx) {
       }
 
       cur.diceUsed[dieIdx] = true;
-      cur.lastEvent = { id: `${serverNow()}_${Math.random()}`, type: eventType, slot: mySlot, steps: checkMv.steps || 1 };
+      cur.lastEvent = {
+        id: `${serverNow()}_${Math.random()}`,
+        type: eventType,
+        slot: mySlot,
+        pieceIdx,
+        steps: checkMv.steps || 1,
+      };
 
-      // Kiểm tra thắng cuộc (4 quân đều ở ô đích 6, 5, 4, 3)
       const allHome = cur.pieces[mySlot].every((pc) => pc.state === "home");
       if (allHome) {
         cur.phase = "finished";
         cur.winner = mySlot;
-        cur.lastEvent = { id: `${serverNow()}_win`, type: "win", slot: mySlot };
+        cur.lastEvent = { id: `${serverNow()}_win`, type: "win", slot: mySlot, pieceIdx };
         cur.lastAction = `🎉 ${nameOf(mySlot)} đã đưa đủ 4 ngựa về đích và CHIẾN THẮNG!`;
         return cur;
       }
 
-      // Kiểm tra còn xúc xắc chưa dùng và đi được không
       const anyLeftUsable = cur.dice.some((d, idx) => !cur.diceUsed[idx] && getMovablePiecesForDie(cur, mySlot, d).length > 0);
       if (!anyLeftUsable) {
         cur.rolled = false;
@@ -501,10 +711,21 @@ export function mountCoca(container, ctx) {
     });
   }
 
-  function playEventSound(ev) {
+  function playEventSoundAndVfx(ev) {
     if (!ev || ev.id === lastEventId) return;
     lastEventId = ev.id;
     if (!initialSnapLoaded) return;
+
+    if (ev.type === "kick" || ev.type === "home" || ev.type === "step") {
+      if (ev.pieceIdx !== undefined) {
+        activeVfx = { slot: Number(ev.slot), pieceIdx: Number(ev.pieceIdx), type: ev.type };
+        if (vfxTimer) clearTimeout(vfxTimer);
+        vfxTimer = setTimeout(() => {
+          activeVfx = null;
+          render();
+        }, 850);
+      }
+    }
 
     if (ev.type === "kick") {
       sfxKick();
@@ -589,6 +810,22 @@ export function mountCoca(container, ctx) {
     `;
   }
 
+  function renderPieceElement(slot, pieceIdx, canSel, isHome = false) {
+    const isVfxTarget = activeVfx && activeVfx.slot === Number(slot) && activeVfx.pieceIdx === Number(pieceIdx);
+    const animCls = isVfxTarget
+      ? (activeVfx.type === "kick" ? "is-kick-anim" : activeVfx.type === "home" ? "is-home-anim" : "is-hop-anim")
+      : "";
+    const homeCls = isHome ? "is-home-crowned" : "";
+
+    return `
+      <div class="ccn-piece ${canSel ? "is-selectable" : ""} ${homeCls} ${animCls}" data-piece="${canSel ? pieceIdx : ""}">
+        ${isHome ? `<div class="ccn-home-aura"></div>` : ""}
+        ${chibiHorseSvg(slot, isHome)}
+        ${isVfxTarget ? renderVfxMarkup(activeVfx.type) : ""}
+      </div>
+    `;
+  }
+
   function renderBoard() {
     const activeSlot = st.turnOrder[st.turnIndex];
     const isMyTurn = st.phase === "playing" && Number(activeSlot) === Number(mySlot);
@@ -628,9 +865,7 @@ export function mountCoca(container, ctx) {
         const canSel = hasPiece && Number(s) === Number(mySlot) && selectableMap.has(pieceIdx);
         slotsHtml += `
           <div class="ccn-yard-slot">
-            ${hasPiece
-              ? `<div class="ccn-piece ${canSel ? "is-selectable" : ""}" data-piece="${canSel ? pieceIdx : ""}">${chibiHorseSvg(s)}</div>`
-              : ""}
+            ${hasPiece ? renderPieceElement(s, pieceIdx, canSel, false) : ""}
           </div>
         `;
       }
@@ -648,9 +883,7 @@ export function mountCoca(container, ctx) {
       const canSel = occ && Number(occ.slot) === Number(mySlot) && selectableMap.has(occ.idx);
       html += `
         <div class="ccn-cell ${startCls}" style="grid-row:${r};grid-column:${c};">
-          ${occ
-            ? `<div class="ccn-piece ${canSel ? "is-selectable" : ""}" data-piece="${canSel ? occ.idx : ""}">${chibiHorseSvg(occ.slot)}</div>`
-            : ""}
+          ${occ ? renderPieceElement(occ.slot, occ.idx, canSel, false) : ""}
         </div>
       `;
     });
@@ -662,9 +895,7 @@ export function mountCoca(container, ctx) {
         const canSel = occ && Number(occ.slot) === Number(mySlot) && selectableMap.has(occ.idx);
         html += `
           <div class="ccn-cell is-home-${s}" style="grid-row:${r};grid-column:${c};">
-            ${occ
-              ? `<div class="ccn-piece ${canSel ? "is-selectable" : ""}" data-piece="${canSel ? occ.idx : ""}">${chibiHorseSvg(occ.slot)}</div>`
-              : stepNum}
+            ${occ ? renderPieceElement(occ.slot, occ.idx, canSel, true) : stepNum}
           </div>
         `;
       });
@@ -816,7 +1047,7 @@ export function mountCoca(container, ctx) {
   unsub = onValue(gameRef, (snap) => {
     if (destroyed) return;
     st = snap.val();
-    if (st?.lastEvent) playEventSound(st.lastEvent);
+    if (st?.lastEvent) playEventSoundAndVfx(st.lastEvent);
     initialSnapLoaded = true;
     render();
   });
@@ -832,6 +1063,7 @@ export function mountCoca(container, ctx) {
     },
     destroy() {
       destroyed = true;
+      if (vfxTimer) clearTimeout(vfxTimer);
       container.removeEventListener("click", onClick);
       if (unsub) unsub();
     },
