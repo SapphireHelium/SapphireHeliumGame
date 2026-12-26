@@ -1,0 +1,842 @@
+/* ===== TANK WARS 3D — Scoped styles (tw-*) ===== */
+.tw-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: #f8fafc;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tw-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: rgba(12, 22, 48, 0.82);
+  border: 1px solid rgba(148, 184, 255, 0.2);
+  backdrop-filter: blur(14px);
+}
+
+.tw-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tw-title {
+  font-family: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
+  font-size: 1.2rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, #fde047 0%, #fb923c 55%, #ef4444 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.tw-map-chip {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #e2e8f0;
+}
+
+.tw-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tw-btn {
+  border: none;
+  border-radius: 12px;
+  padding: 8px 14px;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.14s ease, filter 0.18s ease, opacity 0.18s ease;
+  white-space: nowrap;
+}
+
+.tw-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+.tw-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.tw-btn-primary {
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #111827;
+  box-shadow: 0 8px 22px rgba(245, 158, 11, 0.35);
+}
+
+.tw-btn-ghost {
+  background: rgba(255, 255, 255, 0.07);
+  color: #f1f5f9;
+  border: 1px solid rgba(148, 184, 255, 0.28);
+}
+
+.tw-btn-danger {
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+  color: #fff;
+}
+
+.tw-btn-lg {
+  padding: 13px 28px;
+  font-size: 1rem;
+  border-radius: 14px;
+}
+
+/* Màn hình Setup chọn Map */
+.tw-setup {
+  padding: 24px 20px;
+  border-radius: 20px;
+  background: rgba(10, 18, 42, 0.86);
+  border: 1px solid rgba(148, 184, 255, 0.2);
+  backdrop-filter: blur(16px);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.tw-setup-head {
+  text-align: center;
+}
+
+.tw-setup-head h2 {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 1.5rem;
+  color: #fff;
+}
+
+.tw-setup-head p {
+  margin-top: 6px;
+  font-size: 0.9rem;
+  color: #94a3b8;
+}
+
+.tw-maps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.tw-map-card {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid rgba(148, 184, 255, 0.2);
+  background: rgba(15, 23, 42, 0.9);
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  text-align: left;
+  padding: 0;
+  color: inherit;
+  font-family: inherit;
+}
+
+.tw-map-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(250, 204, 21, 0.55);
+}
+
+.tw-map-card.selected {
+  border-color: #facc15;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.28), 0 14px 34px rgba(0, 0, 0, 0.45);
+}
+
+.tw-map-preview {
+  height: 112px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.tw-map-preview.map-1 {
+  background: linear-gradient(145deg, #f3d284 0%, #d99f45 55%, #b47829 100%);
+}
+
+.tw-map-preview.map-2 {
+  background: linear-gradient(145deg, #f8fafc 0%, #dbeafe 55%, #93c5fd 100%);
+}
+
+.tw-map-preview.map-3 {
+  background: linear-gradient(145deg, #4b5563 0%, #27272a 58%, #451a03 100%);
+}
+
+.tw-map-preview-icon {
+  font-size: 2.3rem;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.35));
+}
+
+.tw-map-body {
+  padding: 12px 14px;
+}
+
+.tw-map-name {
+  font-weight: 800;
+  font-size: 0.98rem;
+  color: #fff;
+}
+
+.tw-map-desc {
+  margin-top: 4px;
+  font-size: 0.8rem;
+  color: #94a3b8;
+  line-height: 1.38;
+}
+
+.tw-map-check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: #facc15;
+  color: #111827;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  display: none;
+}
+
+.tw-map-card.selected .tw-map-check {
+  display: inline-block;
+}
+
+.tw-roster {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.tw-roster-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.tw-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.tw-skills-guide {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  font-size: 0.78rem;
+}
+
+.tw-skill-guide-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(148, 184, 255, 0.12);
+}
+
+.tw-skill-guide-item strong {
+  display: block;
+  color: #f8fafc;
+  font-size: 0.8rem;
+}
+
+.tw-skill-guide-item span {
+  color: #94a3b8;
+  font-size: 0.72rem;
+}
+
+.tw-controls-note {
+  text-align: center;
+  font-size: 0.82rem;
+  color: #cbd5e1;
+  background: rgba(59, 130, 246, 0.1);
+  border: 1px solid rgba(59, 130, 246, 0.28);
+  padding: 9px 14px;
+  border-radius: 12px;
+}
+
+.tw-setup-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.tw-waiting-text {
+  font-size: 0.88rem;
+  color: #fde047;
+  font-weight: 600;
+}
+
+/* ===== ARENA 3D WRAPPER ===== */
+.tw-arena-wrap {
+  position: relative;
+  width: 100%;
+  height: min(74vh, 690px);
+  min-height: 410px;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid rgba(250, 204, 21, 0.3);
+  background: #0b1120;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.58);
+  touch-action: none;
+}
+
+.tw-canvas-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tw-canvas-host canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  outline: none;
+}
+
+/* Vignette chớp đỏ khi trúng đạn */
+.tw-damage-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  background: radial-gradient(circle, transparent 48%, rgba(239, 68, 68, 0.52) 100%);
+  opacity: 0;
+  transition: opacity 0.14s ease-out;
+}
+
+.tw-damage-flash.active {
+  opacity: 1;
+}
+
+/* Overlay thanh máu trên đầu từng xe tăng */
+.tw-bars-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  overflow: hidden;
+}
+
+.tw-overhead-bar {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 68px;
+  transition: opacity 0.12s ease;
+}
+
+.tw-overhead-name {
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+  max-width: 90px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.tw-overhead-track {
+  width: 56px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+.tw-overhead-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #22c55e;
+  transition: width 0.12s ease;
+}
+
+/* HUD trên màn hình */
+.tw-hud-top {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  z-index: 12;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.tw-self-hud {
+  background: rgba(9, 16, 36, 0.82);
+  border: 1px solid rgba(148, 184, 255, 0.28);
+  backdrop-filter: blur(10px);
+  border-radius: 14px;
+  padding: 8px 12px;
+  min-width: 178px;
+}
+
+.tw-self-hud-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.tw-self-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-self-hp-num {
+  font-family: "Space Grotesk", monospace;
+  font-size: 0.84rem;
+}
+
+.tw-self-hp-track {
+  margin-top: 5px;
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+}
+
+.tw-self-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #22c55e, #4ade80);
+  transition: width 0.14s ease, background 0.2s ease;
+}
+
+.tw-self-hp-fill.mid {
+  background: linear-gradient(90deg, #f59e0b, #facc15);
+}
+
+.tw-self-hp-fill.low {
+  background: linear-gradient(90deg, #dc2626, #ef4444);
+}
+
+.tw-status-pills {
+  margin-top: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tw-status-badge {
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tw-status-badge.danger {
+  background: rgba(239, 68, 68, 0.24);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  animation: twPulse 0.9s ease infinite alternate;
+}
+
+.tw-status-badge.stealth {
+  background: rgba(56, 189, 248, 0.22);
+  color: #bae6fd;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+}
+
+@keyframes twPulse {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+
+.tw-alive-box {
+  background: rgba(9, 16, 36, 0.82);
+  border: 1px solid rgba(250, 204, 21, 0.36);
+  backdrop-filter: blur(10px);
+  border-radius: 14px;
+  padding: 8px 13px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #fde047;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Thông báo sự kiện (Cá nhân & Toàn phòng) */
+.tw-banner-stack {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  width: min(440px, 56%);
+}
+
+.tw-banner {
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-align: center;
+  color: #fff;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+  animation: twBannerIn 0.2s ease;
+  max-width: 100%;
+}
+
+.tw-banner.personal {
+  background: linear-gradient(135deg, rgba(20, 83, 45, 0.92), rgba(15, 23, 42, 0.92));
+  border-color: #4ade80;
+  color: #bbf7d0;
+}
+
+.tw-banner.alert {
+  background: linear-gradient(135deg, rgba(127, 29, 29, 0.9), rgba(15, 23, 42, 0.92));
+  border-color: #f87171;
+  color: #fee2e2;
+}
+
+@keyframes twBannerIn {
+  from { opacity: 0; transform: translateY(-8px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Điều khiển cảm ứng: Joystick trái & Nút bắn / Kỹ năng phải */
+.tw-controls-layer {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 14;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 14px 16px;
+  pointer-events: none;
+}
+
+.tw-joystick {
+  position: relative;
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(15, 23, 42, 0.45) 0%, rgba(15, 23, 42, 0.72) 100%);
+  border: 2px solid rgba(148, 184, 255, 0.38);
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+
+.tw-joy-knob {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.9), rgba(217, 119, 6, 0.9));
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  transform: translate(0px, 0px);
+}
+
+.tw-action-btns {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.tw-action-btn {
+  position: relative;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.42);
+  color: #fff;
+  font-family: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: transform 0.1s ease, filter 0.15s ease, box-shadow 0.2s ease;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+}
+
+.tw-action-btn:active {
+  transform: scale(0.93);
+}
+
+.tw-btn-fire {
+  width: 82px;
+  height: 82px;
+  background: radial-gradient(circle at 30% 30%, #f87171, #b91c1c);
+  font-size: 0.78rem;
+}
+
+.tw-btn-fire .tw-act-icon {
+  font-size: 1.55rem;
+  line-height: 1;
+}
+
+.tw-fire-cd {
+  position: absolute;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.58);
+  transform-origin: bottom;
+  transform: scaleY(0);
+  pointer-events: none;
+}
+
+.tw-btn-skill {
+  width: 68px;
+  height: 68px;
+  background: rgba(30, 41, 59, 0.78);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #94a3b8;
+  font-size: 0.66rem;
+}
+
+.tw-btn-skill .tw-act-icon {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.tw-btn-skill.ready {
+  background: radial-gradient(circle at 30% 30%, #fef08a, #f59e0b);
+  border-color: #fef9c3;
+  color: #111827;
+  box-shadow: 0 0 24px rgba(250, 204, 21, 0.8), 0 10px 28px rgba(0, 0, 0, 0.5);
+  animation: twSkillGlow 0.9s ease infinite alternate;
+}
+
+@keyframes twSkillGlow {
+  from { box-shadow: 0 0 14px rgba(250, 204, 21, 0.55), 0 10px 24px rgba(0, 0, 0, 0.45); }
+  to { box-shadow: 0 0 30px rgba(250, 204, 21, 0.95), 0 10px 28px rgba(0, 0, 0, 0.55); }
+}
+
+.tw-act-label {
+  margin-top: 2px;
+  max-width: 56px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.62rem;
+}
+
+/* Overlays (Loading / Countdown / Eliminated / Victory) */
+.tw-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(3, 6, 15, 0.62);
+  backdrop-filter: blur(6px);
+}
+
+.tw-countdown-num {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: clamp(3.5rem, 11vw, 6.2rem);
+  font-weight: 800;
+  color: #fde047;
+  text-shadow: 0 0 34px rgba(250, 204, 21, 0.78), 0 8px 24px rgba(0, 0, 0, 0.65);
+  animation: twCountPop 0.45s ease;
+}
+
+@keyframes twCountPop {
+  from { transform: scale(1.45); opacity: 0.3; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.tw-spectator-pill {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 16;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(127, 29, 29, 0.88);
+  border: 1px solid rgba(252, 165, 165, 0.55);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #fee2e2;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.tw-result-card {
+  width: min(440px, 100%);
+  padding: 26px 24px;
+  border-radius: 22px;
+  background: rgba(10, 18, 42, 0.94);
+  border: 1px solid rgba(250, 204, 21, 0.42);
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+
+.tw-result-trophy {
+  font-size: 2.8rem;
+  line-height: 1;
+}
+
+.tw-result-title {
+  margin-top: 8px;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: #fde047;
+}
+
+.tw-result-sub {
+  margin-top: 4px;
+  font-size: 0.92rem;
+  color: #cbd5e1;
+}
+
+.tw-result-list {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.tw-result-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.86rem;
+}
+
+.tw-result-row.winner {
+  border-color: rgba(250, 204, 21, 0.55);
+  background: rgba(250, 204, 21, 0.1);
+}
+
+.tw-result-actions {
+  margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.tw-loading-box {
+  padding: 18px 24px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 184, 255, 0.3);
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #e2e8f0;
+  text-align: center;
+}
+
+.tw-hidden {
+  display: none !important;
+}
+
+/* Responsive */
+@media (max-width: 820px) {
+  .tw-maps-grid {
+    grid-template-columns: 1fr;
+  }
+  .tw-skills-guide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tw-banner-stack {
+    top: 66px;
+    width: 86%;
+  }
+}
+
+@media (max-width: 560px) {
+  .tw-arena-wrap {
+    height: min(68vh, 520px);
+    min-height: 360px;
+  }
+  .tw-skills-guide {
+    grid-template-columns: 1fr;
+  }
+  .tw-self-hud {
+    min-width: 146px;
+    padding: 6px 10px;
+  }
+  .tw-joystick {
+    width: 100px;
+    height: 100px;
+  }
+  .tw-joy-knob {
+    width: 40px;
+    height: 40px;
+  }
+  .tw-btn-fire {
+    width: 72px;
+    height: 72px;
+  }
+  .tw-btn-skill {
+    width: 60px;
+    height: 60px;
+  }
+}
