@@ -290,7 +290,7 @@ export function mountFps(container, ctx) {
     const timed = state.mode === "timed" || state.mode === "team";
     const wait = Math.ceil((state.start - serverNow()) / 1000);
     const scores = Object.entries(state.players)
-      .map(([k, p]) => `${state.participants[k]?.name}: ${p.k || 0} hạ / ${p.d || 0} chết`).join("\n");
+      .map(([k, p]) => `${state.participants[k]?.name}: ${p.k || 0} hạ / ${p.d || 0} bị hạ`).join("\n");
     const head = wait > 0 ? `Bắt đầu sau ${wait}` : timed
       ? (left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "HIỆP PHỤ") : MODES[state.mode][0];
     $('[data-h="top"]').textContent = `${head}\n${scores}`;
