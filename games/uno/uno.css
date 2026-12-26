@@ -465,4 +465,270 @@
     #ef4444 0deg 90deg,
     #3b82f6 90deg 180deg,
     #22c55e 180deg 270deg,
-    #facc15 270deg 3
+    #facc15 270deg 360deg
+  );
+  border: 3px solid #fff;
+}
+
+.uno-card-center {
+  transform: rotate(22deg);
+  font-size: 2rem;
+  font-weight: 900;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.uno-card.color-w .uno-card-center {
+  color: #fff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+}
+
+.uno-card-lg .uno-card-center {
+  font-size: 2.5rem;
+}
+
+.uno-card-svg {
+  width: 34px;
+  height: 34px;
+}
+
+.uno-card-lg .uno-card-svg {
+  width: 42px;
+  height: 42px;
+}
+
+.uno-corner {
+  position: absolute;
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #fff;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.uno-corner-tl {
+  top: 5px;
+  left: 6px;
+}
+
+.uno-corner-br {
+  bottom: 5px;
+  right: 6px;
+  transform: rotate(180deg);
+}
+
+.uno-corner-svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Chồng rút (mặt úp) */
+.uno-deck-card {
+  cursor: pointer;
+  background: #ffffff;
+}
+
+.uno-deck-card .uno-card-inner {
+  background: linear-gradient(155deg, #1e293b, #0f172a);
+}
+
+.uno-deck-card .uno-card-oval {
+  background: #ef4444;
+  border: 2px solid #facc15;
+}
+
+.uno-deck-text {
+  transform: rotate(22deg);
+  color: #fef08a;
+  font-weight: 900;
+  font-size: 1.25rem;
+  letter-spacing: 0.5px;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+}
+
+.uno-deck-card:hover:not(.is-disabled) {
+  transform: translateY(-4px) scale(1.03);
+  box-shadow: 0 14px 26px rgba(59, 130, 246, 0.35);
+}
+
+.uno-deck-card.is-disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* --- Khu vực tay bài của mình --- */
+.uno-hand-area {
+  padding: 12px 14px 14px;
+  border-radius: 20px;
+  background: var(--uno-panel);
+  border: 1px solid var(--uno-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.uno-hand-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.uno-turn-hint {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.uno-turn-hint.is-my-turn {
+  color: #fde047;
+}
+
+.uno-hand-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.uno-hand {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 14px 6px 6px;
+  min-height: 142px;
+}
+
+.uno-hand .uno-card.is-playable {
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4), 0 0 0 2px rgba(250, 204, 21, 0.75);
+}
+
+.uno-hand .uno-card.is-playable:hover {
+  transform: translateY(-12px) scale(1.04);
+  z-index: 4;
+}
+
+.uno-hand .uno-card.is-drawn-highlight {
+  transform: translateY(-8px);
+  box-shadow: 0 12px 24px rgba(34, 197, 94, 0.45), 0 0 0 3px #4ade80;
+}
+
+.uno-hand .uno-card.is-dim {
+  opacity: 0.48;
+  filter: saturate(0.55);
+  cursor: not-allowed;
+}
+
+/* --- Modal chọn màu & Kết thúc ván --- */
+.uno-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: rgba(2, 6, 23, 0.78);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.uno-modal {
+  width: min(440px, 100%);
+  padding: 24px 20px;
+  border-radius: 22px;
+  background: rgba(15, 27, 58, 0.96);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  text-align: center;
+}
+
+.uno-modal h3 {
+  font-size: 1.25rem;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+
+.uno-modal p {
+  font-size: 0.9rem;
+  color: var(--uno-muted);
+  margin-bottom: 16px;
+}
+
+.uno-color-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.uno-color-pick {
+  border: 2px solid rgba(255, 255, 255, 0.65);
+  border-radius: 14px;
+  padding: 14px;
+  color: #fff;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.uno-color-pick:hover {
+  transform: scale(1.03);
+  filter: brightness(1.08);
+}
+
+.uno-color-pick.pick-r { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+.uno-color-pick.pick-y { background: linear-gradient(135deg, #facc15, #ca8a04); color: #111827; }
+.uno-color-pick.pick-g { background: linear-gradient(135deg, #22c55e, #15803d); }
+.uno-color-pick.pick-b { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+
+.uno-result-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.uno-result-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(5, 10, 24, 0.72);
+  border: 1px solid var(--uno-border);
+}
+
+.uno-result-row.is-winner {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.14);
+}
+
+.uno-modal-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+@media (max-width: 600px) {
+  .uno-piles {
+    gap: 18px;
+  }
+  .uno-card {
+    width: 68px;
+    height: 102px;
+  }
+  .uno-card-lg {
+    width: 82px;
+    height: 122px;
+  }
+}
