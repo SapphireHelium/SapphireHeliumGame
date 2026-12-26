@@ -18,6 +18,7 @@ import {
 import { audio } from "./audio.js";
 import { mountCaro, forfeitPlayerInCaro } from "../games/caro/caro.js";
 import { mountUno, forfeitPlayerInUno } from "../games/uno/uno.js";
+import { mountCoca, forfeitPlayerInCoca } from "../games/coca/coca.js";
 import { createRoomChat } from "./chat.js";
 
 // Khởi tạo khung chat realtime (chỉ khởi tạo, chưa kết nối phòng)
@@ -92,6 +93,23 @@ const GAMES = [
       </svg>
     `,
   },
+  {
+  id: "coca",
+  title: "Cờ Cá Ngựa",
+  desc: "1 hoặc 2 xúc xắc · Đá quân · Âm thanh vui nhộn",
+  players: "2 – 4 người chơi",
+  playable: true,
+  logoSvg: `
+    <svg viewBox="0 0 80 80" width="64" height="64" fill="none">
+      <rect x="8" y="8" width="64" height="64" rx="16" fill="rgba(250,204,21,0.14)" stroke="#facc15" stroke-width="2.5"/>
+      <circle cx="28" cy="28" r="10" fill="#3b82f6"/>
+      <circle cx="52" cy="28" r="10" fill="#ef4444"/>
+      <circle cx="52" cy="52" r="10" fill="#facc15"/>
+      <circle cx="28" cy="52" r="10" fill="#22c55e"/>
+      <text x="40" y="45" text-anchor="middle" fill="#fff" font-size="16" font-weight="900">★</text>
+    </svg>
+  `,
+},
 ];
 
 // Định danh người chơi theo tab (sessionStorage giúp mở nhiều tab để tự test 2-4 người)
@@ -309,7 +327,13 @@ async function selectGame(gameId) {
   } catch (err) {
     console.error(err);
     showToast("Không thể mở game. Kiểm tra kết nối Firebase Rules!", "error");
+  } else if (gameId === "coca") {
+  const playerCount = [1, 2, 3, 4].filter((i) => !!roomSlots[i]).length;
+  if (playerCount < 2 || playerCount > 4) {
+    showToast("Cờ Cá Ngựa cần tối thiểu 2 người và tối đa 4 người!", "warn");
+    return;
   }
+  updates["coca"] = { phase: "setup", diceMode: 1 };
 }
 
 function unmountActiveGame() {
@@ -368,7 +392,18 @@ function mountSelectedGame(gameId) {
       showToast,
       onBackToLobby: commonBackToLobby,
     });
-  }
+  } else if (gameId === "coca") {
+  mountedGameId = "coca";
+  mountedGame = mountCoca(el.gameMount, {
+    roomCode: currentRoomCode,
+    mySlot,
+    myPid,
+    myName,
+    getSlots: () => ({ ...roomSlots }),
+    getHostSlot: () => getHostSlot(),
+    showToast,
+    onBackToLobby: commonBackToLobby,
+  });
 }
 
 function attachRoomListener(code) {
@@ -589,6 +624,8 @@ async function leaveRoom() {
       await forfeitPlayerInCaro(code, slot).catch(() => {});
     } else if (gameId === "uno" && slot) {
       await forfeitPlayerInUno(code, slot).catch(() => {});
+    } else if (gameId === "coca" && slot) {
+  await forfeitPlayerInCoca(code, slot).catch(() => {});
     }
 
     if (slot) {
