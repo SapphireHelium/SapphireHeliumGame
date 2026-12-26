@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SapphireXHelium — Kho Game Nhiều Người Chơi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./games/caro/caro.css" />
+</head>
+<body>
+  <div class="bg-orb orb-sapphire"></div>
+  <div class="bg-orb orb-gold"></div>
+  <div class="bg-grid"></div>
+
+  <!-- Modal bắt buộc nhập tên khi truy cập -->
+  <div id="nameModal" class="modal-backdrop">
+    <div class="modal-card glass-panel">
+      <div class="modal-brand">
+        <span class="logo-sapphire">Sapphire</span><span class="logo-x">X</span><span class="logo-helium">Helium</span>
+      </div>
+      <h2 class="modal-title">Chào mừng đến sảnh chờ</h2>
+      <p class="modal-desc">
+        Nhập tên của bạn để vào sảnh. Khi vào phòng, màu sắc sẽ tự động gán theo vị trí
+        <strong>1 (Xanh)</strong>, <strong>2 (Đỏ)</strong>, <strong>3 (Vàng)</strong>, <strong>4 (Xanh lá)</strong>.
+      </p>
+      <form id="nameForm" class="modal-form" autocomplete="off">
+        <input
+          id="playerNameInput"
+          type="text"
+          maxlength="20"
+          placeholder="Nhập tên hiển thị của bạn..."
+          autofocus
+        />
+        <p id="nameError" class="form-error hidden"></p>
+        <button id="nameSubmitBtn" type="submit" class="btn btn-gold btn-lg">
+          Vào Sảnh Chờ
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Khung giao diện chính -->
+  <div class="app-shell">
+    <!-- Thanh tiêu đề trên cùng -->
+    <header class="top-bar glass-panel">
+      <div class="brand-area" title="SapphireXHelium Multi-game Hub">
+        <div class="brand-logo">
+          <span class="logo-sapphire">Sapphire</span><span class="logo-x">X</span><span class="logo-helium">Helium</span>
+        </div>
+        <div class="player-pill hidden" id="playerSelfPill">
+          <span class="self-dot" id="selfColorDot"></span>
+          <span id="selfNameDisplay">—</span>
+        </div>
+      </div>
+
+      <div class="room-controls">
+        <button id="btnCreateRoom" class="btn btn-sapphire" type="button">
+          Tạo phòng
+        </button>
+
+        <div id="roomCodeBadge" class="room-code-badge hidden" title="Bấm để sao chép mã phòng">
+          <span class="rc-label">MÃ PHÒNG</span>
+          <strong id="roomCodeText">------</strong>
+          <button id="btnCopyCode" class="btn-icon-copy" type="button" aria-label="Sao chép mã phòng">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+          </button>
+        </div>
+
+        <form id="joinRoomForm" class="join-group" autocomplete="off">
+          <input
+            id="joinRoomInput"
+            type="text"
+            maxlength="8"
+            placeholder="Nhập mã phòng..."
+            aria-label="Nhập mã phòng"
+          />
+          <button id="btnJoinRoom" class="btn btn-outline" type="submit">
+            Vào phòng
+          </button>
+        </form>
+
+        <button id="btnLeaveRoom" class="btn btn-danger hidden" type="button">
+          Rời phòng
+        </button>
+      </div>
+    </header>
+
+    <!-- Hàng 4 ô xếp đợi 1, 2, 3, 4 -->
+    <section class="queue-section">
+      <div id="slotsGrid" class="slots-grid"></div>
+      <div class="queue-toolbar">
+        <button id="btnMuteHub" class="btn-audio" type="button">
+          <span id="muteIconHub" class="audio-icon">🔊</span>
+          <span id="muteTextHub">Âm thanh: Bật</span>
+        </button>
+        <div id="hostBanner" class="host-banner">
+          Chưa vào phòng — Hãy tạo phòng hoặc nhập mã phòng để chơi cùng bạn bè.
+        </div>
+      </div>
+    </section>
+
+    <!-- Trung tâm: Danh sách game (Sảnh chờ) -->
+    <main id="lobbySection" class="hub-main">
+      <div class="section-head">
+        <h1>Chọn Trò Chơi</h1>
+        <p id="lobbySubtitle">Người chơi có số thứ tự thấp nhất trong phòng sẽ là người chọn trò chơi.</p>
+      </div>
+      <div id="gamesGrid" class="games-grid"></div>
+    </main>
+
+    <!-- Khu vực gắn game đang chơi -->
+    <main id="gameMount" class="game-mount hidden"></main>
+  </div>
+
+  <!-- Thông báo nổi -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script type="module" src="./js/hub.js"></script>
+</body>
+</html>
