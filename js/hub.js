@@ -20,6 +20,7 @@ import { mountCaro, forfeitPlayerInCaro } from "../games/caro/caro.js";
 import { mountUno, forfeitPlayerInUno } from "../games/uno/uno.js";
 import { mountCoca, forfeitPlayerInCoca } from "../games/coca/coca.js";
 import { mountTankWars, forfeitPlayerInTankWars } from "../games/tankwars/tankwars.js";
+import { mountFps, forfeitPlayerInFps } from "../games/fps/fps.js";
 import { createRoomChat } from "./chat.js";
 
 // Khởi tạo khung chat realtime (chỉ khởi tạo, chưa kết nối phòng)
@@ -48,7 +49,36 @@ const GAMES = [
       </svg>
     `,
   },
- 
+  {
+    id: "noitu",
+    title: "Nối Từ Đấu Trí",
+    desc: "Thử thách phản xạ tiếng Việt theo vòng, tốc độ cao cùng bạn bè",
+    players: "Sắp ra mắt",
+    playable: false,
+    logoSvg: `
+      <svg viewBox="0 0 80 80" width="62" height="62" fill="none">
+        <rect x="8" y="20" width="30" height="22" rx="7" stroke="#60a5fa" stroke-width="3" fill="rgba(59,130,246,0.14)"/>
+        <rect x="42" y="38" width="30" height="22" rx="7" stroke="#facc15" stroke-width="3" fill="rgba(250,204,21,0.12)"/>
+        <path d="M38 31 H46 V38" stroke="#e2e8f0" stroke-width="2.5" stroke-linecap="round"/>
+        <line x1="15" y1="31" x2="31" y2="31" stroke="#93c5fd" stroke-width="2.5" stroke-linecap="round"/>
+        <line x1="49" y1="49" x2="65" y2="49" stroke="#fde047" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+    `,
+  },
+  {
+    id: "cotuong",
+    title: "Cờ Tướng Tốc Độ",
+    desc: "Đấu cờ tướng cổ điển giao diện sang trọng với đồng hồ bấm giờ",
+    players: "Sắp ra mắt",
+    playable: false,
+    logoSvg: `
+      <svg viewBox="0 0 80 80" width="62" height="62" fill="none">
+        <circle cx="40" cy="40" r="30" stroke="#ef4444" stroke-width="3.2" fill="rgba(239,68,68,0.12)"/>
+        <circle cx="40" cy="40" r="23" stroke="rgba(250,204,21,0.55)" stroke-width="1.6" stroke-dasharray="4 3"/>
+        <text x="40" y="49" text-anchor="middle" fill="#facc15" font-size="26" font-weight="700" font-family="serif">帥</text>
+      </svg>
+    `,
+  },
   {
     id: "uno",
     title: "Uno Cổ Điển",
@@ -84,7 +114,7 @@ const GAMES = [
   },
   {
     id: "tankwars",
-    title: "Tank Wars",
+    title: "Tank Wars 3D",
     desc: "Bắn xe tăng đối kháng · 3 bản đồ · 6 kỹ năng hộp bí ẩn",
     players: "2 – 4 người chơi",
     playable: true,
@@ -101,6 +131,14 @@ const GAMES = [
         <circle cx="70" cy="26.5" r="4" fill="#fde047"/>
       </svg>
     `,
+  },
+  {
+    id: "fps",
+    title: "Dead Zone: Đô Thị Hoang",
+    desc: "Bắn súng góc nhìn thứ nhất · 4 chế độ · Rương súng",
+    players: "2 – 4 người chơi",
+    playable: true,
+    logoSvg: `<svg viewBox="0 0 80 80" width="62" height="62" fill="none" stroke="#facc15" stroke-width="4"><circle cx="40" cy="40" r="24"/><path d="M40 8v18M40 54v18M8 40h18M54 40h18"/></svg>`,
   },
 ];
 
@@ -339,6 +377,12 @@ async function selectGame(gameId) {
         destroyedObs: null,
         events: null,
       };
+    } else if (gameId === "fps") {
+      if ([1, 2, 3, 4].filter((i) => !!roomSlots[i]).length < 2) {
+        showToast("Dead Zone cần tối thiểu 2 người!", "warn");
+        return;
+      }
+      updates["fps"] = { phase: "setup", mode: "solo" };
     }
     await update(roomRef, updates);
   } catch (err) {
@@ -430,6 +474,19 @@ function mountSelectedGame(gameId) {
         audio.toggleMute();
         syncMuteUI();
       },
+      showToast,
+      onBackToLobby: commonBackToLobby,
+    });
+  } else if (gameId === "fps") {
+    mountedGameId = "fps";
+    mountedGame = mountFps(el.gameMount, {
+      roomCode: currentRoomCode,
+      mySlot,
+      myPid,
+      myName,
+      getSlots: () => ({ ...roomSlots }),
+      getHostSlot: () => getHostSlot(),
+      isMuted: () => audio.isMuted(),
       showToast,
       onBackToLobby: commonBackToLobby,
     });
@@ -658,6 +715,10 @@ async function leaveRoom() {
       await forfeitPlayerInCoca(code, slot).catch(() => {});
     } else if (gameId === "tankwars" && slot) {
       await forfeitPlayerInTankWars(code, slot).catch(() => {});
+    }
+
+    if (gameId === "fps" && slot) {
+      await forfeitPlayerInFps(code, slot).catch(() => {});
     }
 
     if (slot) {
