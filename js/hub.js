@@ -17,6 +17,7 @@ import {
 } from "./firebase-config.js";
 import { audio } from "./audio.js";
 import { mountCaro, forfeitPlayerInCaro } from "../games/caro/caro.js";
+import { mountUno, forfeitPlayerInUno } from "../games/uno/uno.js";
 
 // Danh sách game trên Hub (sau này thêm game mới chỉ cần bổ sung phần tử vào đây)
 const GAMES = [
@@ -72,16 +73,18 @@ const GAMES = [
     `,
   },
   {
-    id: "partycard",
-    title: "Uno Party",
-    desc: "Rút bài, đổi chiều và hạ đối thủ trong sảnh chờ 4 người sôi động",
-    players: "Sắp ra mắt",
-    playable: false,
+    id: "uno",
+    title: "Uno Cổ Điển",
+    desc: "Luật truyền thống 108 lá · Lá bài bo góc · Hô UNO & bắt lỗi +2",
+    players: "2 – 4 người chơi",
+    playable: true,
     logoSvg: `
       <svg viewBox="0 0 80 80" width="62" height="62" fill="none">
-        <rect x="14" y="16" width="32" height="48" rx="6" transform="rotate(-12 30 40)" fill="rgba(59,130,246,0.22)" stroke="#60a5fa" stroke-width="2.5"/>
-        <rect x="34" y="16" width="32" height="48" rx="6" transform="rotate(12 50 40)" fill="rgba(239,68,68,0.24)" stroke="#f87171" stroke-width="2.5"/>
-        <ellipse cx="50" cy="40" rx="11" ry="15" transform="rotate(12 50 40)" fill="#facc15" opacity="0.9"/>
+        <rect x="13" y="15" width="32" height="48" rx="8" transform="rotate(-12 29 39)" fill="#ef4444" stroke="#ffffff" stroke-width="2.8"/>
+        <ellipse cx="29" cy="39" rx="10" ry="14" transform="rotate(10 29 39)" fill="#ffffff" opacity="0.95"/>
+        <rect x="34" y="15" width="32" height="48" rx="8" transform="rotate(12 50 39)" fill="#facc15" stroke="#ffffff" stroke-width="2.8"/>
+        <ellipse cx="50" cy="39" rx="10" ry="14" transform="rotate(-12 50 39)" fill="#ffffff"/>
+        <text x="50" y="46" text-anchor="middle" fill="#ca8a04" font-size="18" font-weight="900" font-family="system-ui, sans-serif">7</text>
       </svg>
     `,
   },
@@ -287,6 +290,16 @@ async function selectGame(gameId) {
         rankings: null,
         tournamentId: null,
       };
+    } else if (gameId === "uno") {
+      const playerCount = [1, 2, 3, 4].filter((i) => !!roomSlots[i]).length;
+      if (playerCount < 2 || playerCount > 4) {
+        showToast("Uno cần tối thiểu 2 người và tối đa 4 người trong phòng!", "warn");
+        return;
+      }
+      updates["uno"] = {
+        phase: "init",
+        startedAt: serverNow(),
+      };
     }
     await update(roomRef, updates);
   } catch (err) {
@@ -319,6 +332,26 @@ function mountSelectedGame(gameId) {
   if (gameId === "caro") {
     mountedGameId = "caro";
     mountedGame = mountCaro(el.gameMount, {
+      roomCode: currentRoomCode,
+      mySlot,
+      myPid,
+      myName,
+      getSlots: () => ({ ...roomSlots }),
+      getHostSlot: () => getHostSlot(),
+      showToast,
+      onBackToLobby: async () => {
+        if (!currentRoomCode) return;
+        const hostSlot = getHostSlot();
+        if (mySlot !== hostSlot) {
+          showToast("Chỉ người chơi có số thứ tự thấp nhất mới có thể đưa cả phòng về sảnh.", "warn");
+          return;
+        }
+        await update(ref(db, `rooms/${currentRoomCode}`), { activeGame: "lobby" });
+      },
+    });
+  } else if (gameId === "uno") {
+    mountedGameId = "uno";
+    mountedGame = mountUno(el.gameMount, {
       roomCode: currentRoomCode,
       mySlot,
       myPid,
@@ -545,6 +578,7 @@ async function leaveRoom() {
 
     // Xử thua trận đang chơi nếu thoát giữa chừng
     await forfeitPlayerInCaro(code, slot).catch(() => {});
+    await forfeitPlayerInUno(code, slot).catch(() => {});
     // Xóa trạng thái sẵn sàng nếu đang ở màn chờ Caro
     await remove(ref(db, `rooms/${code}/caro/ready/${slotKey(slot)}`)).catch(() => {});
 
