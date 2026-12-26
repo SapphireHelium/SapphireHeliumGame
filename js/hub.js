@@ -18,7 +18,10 @@ import {
 import { audio } from "./audio.js";
 import { mountCaro, forfeitPlayerInCaro } from "../games/caro/caro.js";
 import { mountUno, forfeitPlayerInUno } from "../games/uno/uno.js";
-
+import { createRoomChat } from "./chat.js";
+const roomChat = createRoomChat();
+roomChat.connect(currentRoomCode, { pid: myPid, name: myName, slot: mySlot });
+roomChat.disconnect();
 // Danh sách game trên Hub (sau này thêm game mới chỉ cần bổ sung phần tử vào đây)
 const GAMES = [
   {
