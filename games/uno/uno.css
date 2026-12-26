@@ -1,13 +1,11 @@
-/* ===== UNO MULTIPLAYER — SaHePlayGame ===== */
-#uno-game-container.hidden,
+/* ===== UNO MULTIPLAYER — SapphireXHelium / SaHePlayGame ===== */
 .uno-hidden {
   display: none !important;
 }
 
 .uno-root {
-  --uno-bg: #0f172a;
-  --uno-panel: rgba(30, 41, 59, 0.78);
-  --uno-border: rgba(148, 163, 184, 0.22);
+  --uno-panel: rgba(15, 27, 58, 0.8);
+  --uno-border: rgba(148, 184, 255, 0.22);
   --uno-text: #f8fafc;
   --uno-muted: #94a3b8;
   --uno-red-1: #ef4444;
@@ -23,20 +21,23 @@
   --uno-wild-2: #020617;
 
   position: relative;
-  min-height: calc(100vh - 24px);
+  width: 100%;
   max-width: 1120px;
+  min-height: 520px;
   margin: 0 auto;
-  padding: 12px 14px 20px;
+  padding: 6px 0 20px;
   display: flex;
   flex-direction: column;
   gap: 12px;
   color: var(--uno-text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: inherit;
   user-select: none;
   box-sizing: border-box;
 }
 
-.uno-root * {
+.uno-root *,
+.uno-root *::before,
+.uno-root *::after {
   box-sizing: border-box;
 }
 
@@ -51,6 +52,7 @@
   border: 1px solid var(--uno-border);
   border-radius: 16px;
   backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   flex-wrap: wrap;
 }
 
@@ -58,6 +60,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
 }
 
 .uno-badge {
@@ -68,14 +71,14 @@
   border-radius: 999px;
   font-size: 0.84rem;
   font-weight: 700;
-  background: rgba(15, 23, 42, 0.72);
+  background: rgba(5, 10, 24, 0.72);
   border: 1px solid var(--uno-border);
 }
 
 .uno-title {
-  font-size: 1.05rem;
+  font-size: 1.1rem;
   font-weight: 800;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.6px;
   background: linear-gradient(90deg, #f87171, #facc15, #4ade80, #60a5fa);
   -webkit-background-clip: text;
   background-clip: text;
@@ -93,6 +96,7 @@
   border: 1px solid var(--uno-border);
   background: rgba(51, 65, 85, 0.85);
   color: var(--uno-text);
+  font-family: inherit;
   font-weight: 700;
   font-size: 0.88rem;
   padding: 8px 14px;
@@ -171,6 +175,7 @@
   background: var(--uno-panel);
   border: 2px solid var(--uno-border);
   backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -218,7 +223,7 @@
   font-weight: 800;
   padding: 3px 8px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.8);
+  background: rgba(5, 10, 24, 0.8);
   border: 1px solid var(--uno-border);
   white-space: nowrap;
 }
@@ -275,6 +280,7 @@
   border: 1px solid #fde047;
   background: #dc2626;
   color: #fff;
+  font-family: inherit;
   font-size: 0.74rem;
   font-weight: 800;
   cursor: pointer;
@@ -294,9 +300,10 @@
   border-radius: 28px;
   background:
     radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.14), transparent 62%),
-    rgba(15, 23, 42, 0.68);
+    rgba(12, 22, 48, 0.72);
   border: 1px solid var(--uno-border);
   backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   padding: 18px 14px;
   display: flex;
   flex-direction: column;
@@ -320,7 +327,7 @@
   gap: 7px;
   padding: 5px 12px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.8);
+  background: rgba(5, 10, 24, 0.8);
   border: 1px solid var(--uno-border);
   font-size: 0.84rem;
   font-weight: 700;
@@ -341,7 +348,7 @@
 .uno-dir-pill {
   padding: 5px 11px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.8);
+  background: rgba(5, 10, 24, 0.8);
   border: 1px solid var(--uno-border);
   font-size: 0.82rem;
   color: #cbd5e1;
@@ -381,11 +388,11 @@
   color: #e2e8f0;
   padding: 7px 14px;
   border-radius: 12px;
-  background: rgba(30, 41, 59, 0.72);
+  background: rgba(15, 27, 58, 0.78);
   border: 1px solid var(--uno-border);
 }
 
-/* --- Thiết kế lá bài UNO (đơn giản, đẹp, bo góc) --- */
+/* --- Thiết kế lá bài UNO --- */
 .uno-card {
   position: relative;
   width: 78px;
@@ -458,350 +465,4 @@
     #ef4444 0deg 90deg,
     #3b82f6 90deg 180deg,
     #22c55e 180deg 270deg,
-    #facc15 270deg 360deg
-  );
-  border: 3px solid #ffffff;
-}
-
-.uno-card-center {
-  transform: rotate(22deg);
-  font-size: 2.05rem;
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: -1px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.08);
-}
-
-.uno-card-lg .uno-card-center {
-  font-size: 2.5rem;
-}
-
-.uno-card.color-w .uno-card-center {
-  color: #ffffff;
-  font-size: 1.7rem;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.72), 0 0 2px #000;
-}
-
-.uno-card-lg.color-w .uno-card-center {
-  font-size: 2.1rem;
-}
-
-.uno-corner {
-  position: absolute;
-  font-size: 0.78rem;
-  font-weight: 900;
-  color: #ffffff;
-  line-height: 1;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-  display: flex;
-  align-items: center;
-}
-
-.uno-card-lg .uno-corner {
-  font-size: 0.92rem;
-}
-
-.uno-corner-tl {
-  top: 5px;
-  left: 6px;
-}
-
-.uno-corner-br {
-  bottom: 5px;
-  right: 6px;
-  transform: rotate(180deg);
-}
-
-.uno-card-svg {
-  width: 30px;
-  height: 30px;
-  display: block;
-}
-
-.uno-card-lg .uno-card-svg {
-  width: 38px;
-  height: 38px;
-}
-
-.uno-corner-svg {
-  width: 13px;
-  height: 13px;
-  display: block;
-}
-
-/* Mặt sau lá bài (chồng rút) */
-.uno-card-back {
-  cursor: pointer;
-}
-
-.uno-card-back .uno-card-inner {
-  background: linear-gradient(155deg, #1e293b, #020617);
-}
-
-.uno-card-back .uno-card-oval {
-  background: linear-gradient(145deg, #ef4444, #b91c1c);
-  border: 2px solid rgba(255, 255, 255, 0.85);
-}
-
-.uno-back-logo {
-  transform: rotate(22deg);
-  color: #fde047;
-  font-weight: 900;
-  font-size: 1.35rem;
-  letter-spacing: 0.6px;
-  text-shadow: 0 2px 0 #7f1d1d, 0 4px 10px rgba(0, 0, 0, 0.5);
-}
-
-.uno-card-back.is-disabled {
-  cursor: default;
-  opacity: 0.72;
-}
-
-.uno-card-back.can-draw {
-  box-shadow: 0 0 20px rgba(250, 204, 21, 0.55);
-}
-
-.uno-card-back.can-draw:hover {
-  transform: translateY(-5px) scale(1.03);
-}
-
-/* --- Khu vực bài trên tay của mình --- */
-.uno-my-area {
-  padding: 12px 14px 14px;
-  border-radius: 20px;
-  background: var(--uno-panel);
-  border: 2px solid var(--uno-border);
-  backdrop-filter: blur(12px);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.uno-my-area.is-turn {
-  border-color: #facc15;
-  box-shadow: 0 0 22px rgba(250, 204, 21, 0.25);
-}
-
-.uno-my-controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.uno-my-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.uno-turn-hint {
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: #fde047;
-}
-
-.uno-turn-hint.waiting {
-  color: var(--uno-muted);
-}
-
-.uno-action-btns {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.uno-hand {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 8px;
-  min-height: 138px;
-  padding: 18px 8px 6px;
-  overflow-x: auto;
-  overflow-y: visible;
-  scrollbar-width: thin;
-}
-
-.uno-hand.many-cards {
-  justify-content: flex-start;
-  gap: 0;
-}
-
-.uno-hand.many-cards .uno-card {
-  margin-right: -18px;
-}
-
-.uno-hand.many-cards .uno-card:last-child {
-  margin-right: 0;
-}
-
-.uno-hand .uno-card {
-  cursor: pointer;
-}
-
-.uno-hand .uno-card.is-playable {
-  box-shadow: 0 0 0 2px #fde047, 0 10px 20px rgba(0, 0, 0, 0.42);
-}
-
-.uno-hand .uno-card.is-playable:hover,
-.uno-hand .uno-card.is-playable:focus-visible {
-  transform: translateY(-16px) scale(1.06);
-  z-index: 15;
-  outline: none;
-}
-
-.uno-hand .uno-card.is-dim {
-  opacity: 0.48;
-  filter: saturate(0.65);
-  cursor: not-allowed;
-}
-
-.uno-hand .uno-card.is-drawn-highlight {
-  transform: translateY(-10px);
-  box-shadow: 0 0 0 3px #38bdf8, 0 12px 24px rgba(56, 189, 248, 0.45);
-}
-
-.uno-hand .uno-card.is-shake {
-  animation: unoShake 0.35s ease;
-}
-
-@keyframes unoShake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-6px); }
-  75% { transform: translateX(6px); }
-}
-
-/* --- Toast thông báo ngắn --- */
-.uno-toast {
-  position: fixed;
-  top: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 90;
-  padding: 10px 18px;
-  border-radius: 12px;
-  background: rgba(15, 23, 42, 0.94);
-  border: 1px solid rgba(250, 204, 21, 0.55);
-  color: #fef08a;
-  font-weight: 700;
-  font-size: 0.9rem;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
-  pointer-events: none;
-  text-align: center;
-  max-width: 90vw;
-}
-
-/* --- Hộp thoại chọn màu & kết thúc ván --- */
-.uno-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  background: rgba(2, 6, 23, 0.72);
-  backdrop-filter: blur(6px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-}
-
-.uno-modal {
-  width: 100%;
-  max-width: 420px;
-  background: #1e293b;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  border-radius: 22px;
-  padding: 22px 20px;
-  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.5);
-  text-align: center;
-}
-
-.uno-modal h3 {
-  margin: 0 0 8px;
-  font-size: 1.25rem;
-}
-
-.uno-modal p {
-  margin: 0 0 16px;
-  color: #cbd5e1;
-  font-size: 0.92rem;
-}
-
-.uno-color-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.uno-color-pick {
-  border: 3px solid rgba(255, 255, 255, 0.85);
-  border-radius: 16px;
-  padding: 20px 12px;
-  font-size: 1rem;
-  font-weight: 800;
-  color: #fff;
-  cursor: pointer;
-  transition: transform 0.14s ease, filter 0.14s ease;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-}
-
-.uno-color-pick:hover {
-  transform: scale(1.04);
-  filter: brightness(1.08);
-}
-
-.uno-color-pick.pick-r { background: linear-gradient(135deg, #ef4444, #b91c1c); }
-.uno-color-pick.pick-y { background: linear-gradient(135deg, #facc15, #ca8a04); color: #422006; text-shadow: none; }
-.uno-color-pick.pick-g { background: linear-gradient(135deg, #22c55e, #15803d); }
-.uno-color-pick.pick-b { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
-
-.uno-result-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 18px;
-  text-align: left;
-}
-
-.uno-result-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 9px 12px;
-  border-radius: 12px;
-  background: rgba(15, 23, 42, 0.65);
-  border: 1px solid var(--uno-border);
-  font-size: 0.9rem;
-}
-
-.uno-result-row.is-winner {
-  border-color: #facc15;
-  background: rgba(250, 204, 21, 0.14);
-}
-
-.uno-modal-actions {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-@media (max-width: 640px) {
-  .uno-root { padding: 8px 8px 16px; gap: 10px; }
-  .uno-card { width: 66px; height: 98px; border-radius: 12px; }
-  .uno-card-lg { width: 84px; height: 124px; }
-  .uno-card-center { font-size: 1.7rem; }
-  .uno-card-lg .uno-card-center { font-size: 2.15rem; }
-  .uno-piles { gap: 20px; }
-  .uno-hand { justify-content: flex-start; gap: 0; }
-  .uno-hand .uno-card { margin-right: -14px; }
-  .uno-hand .uno-card:last-child { margin-right: 0; }
-}
+    #facc15 270deg 3
