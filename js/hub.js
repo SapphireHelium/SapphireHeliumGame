@@ -227,7 +227,7 @@ function renderSlots() {
   if (!currentRoomCode) {
     el.hostBanner.innerHTML = "Chưa vào phòng — Hãy <strong>Tạo phòng</strong> hoặc <strong>Nhập mã phòng</strong> để chơi chung.";
   } else if (hostSlot && mySlot === hostSlot) {
-    el.hostBanner.innerHTML = `Bạn ở <strong>Ô ${mySlot} (${SLOT_META[mySlot].label})</strong> — Bạn là người có số thứ tự thấp nhất và có quyền <strong>chọn trò chơi</strong>!`;
+    el.hostBanner.innerHTML = `Bạn ở <strong>Ô ${mySlot} (${SLOT_META[mySlot].label})</strong> — Hiện bạn là <strong>chủ phòng</strong>!`;
   } else if (hostSlot && roomSlots[hostSlot]) {
     el.hostBanner.innerHTML = `Chờ <strong>${escapeHtml(roomSlots[hostSlot].name)} (Ô ${hostSlot})</strong> chọn trò chơi...`;
   }
