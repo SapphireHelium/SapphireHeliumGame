@@ -15,47 +15,42 @@ import {
 } from "../../js/firebase-config.js";
 import { audio } from "../../js/audio.js";
 
-// Đường đua 56 ô chuẩn trên lưới 15x15 (tọa độ [row, col] 1-indexed)
-const TRACK_56 = [
-  // Cạnh trên-trái đi vào từ cửa Xanh (slot 1) -> hướng phải
-  [7, 1], [7, 2], [7, 3], [7, 4], [7, 5], [7, 6],
-  // Rẽ lên cạnh trái trên
-  [6, 7], [5, 7], [4, 7], [3, 7], [2, 7], [1, 7],
-  [1, 8], [1, 9],
-  // Xuống cạnh phải trên (cửa Đỏ - slot 2 tại index 14)
-  [2, 9], [3, 9], [4, 9], [5, 9], [6, 9],
-  [7, 10], [7, 11], [7, 12], [7, 13], [7, 14], [7, 15],
-  [8, 15], [9, 15], [9, 14],
-  // Vào trong -> xuống cạnh dưới phải (cửa Vàng - slot 3 tại index 28)
-  [9, 13], [9, 12], [9, 11], [9, 10],
-  [10, 9], [11, 9], [12, 9], [13, 9], [14, 9], [15, 9],
-  [15, 8], [15, 7],
-  // Lên cạnh trái dưới (cửa Xanh lá - slot 4 tại index 42)
-  [14, 7], [13, 7], [12, 7], [11, 7], [10, 7],
-  [9, 6], [9, 5], [9, 4], [9, 3], [9, 2], [9, 1],
-  [8, 1],
-  // Chốt lại 56 ô (đảm bảo đúng 56 bước tròn)
-  [7, 1], [7, 2], [7, 3], [7, 4],
-];
-
-// Chuẩn hóa chính xác 52-56 ô không trùng tọa độ cho 4 hướng đối xứng
+// Đường đua 56 ô chuẩn đối xứng 4 hướng trên lưới 15x15 (mỗi cạnh 14 ô)
 const RING = [
-  // Slot 1 start (0): [7,2] -> đi phải -> lên -> phải -> xuống -> phải -> xuống -> trái -> xuống -> trái -> lên -> trái -> lên
+  // Cánh Xanh dương (slot 1 - index 0: [7,2] -> [7,6] -> lên [1,7] -> [1,8])
+  [7, 2], [7, 3], [7, 4], [7, 5], [7, 6], [6, 7],
+  [5, 7], [4, 7], [3, 7], [2, 7], [1, 7], [1, 8],
+  [1, 9], [2, 9],
+  // Cánh Đỏ (slot 2 - index 14: [3,9] -> [6,9] -> phải [7,15] -> [8,15])
+  [3, 9], [4, 9], [5, 9], [6, 9], [7, 10], [7, 11],
+  [7, 12], [7, 13], [7, 14], [7, 15], [8, 15], [9, 15],
+  [9, 14], [9, 13],
+  // Cánh Vàng (slot 3 - index 28: [9,12] -> [9,10] -> xuống [15,9] -> [15,8])
+  [9, 12], [9, 11], [9, 10], [10, 9], [11, 9], [12, 9],
+  [13, 9], [14, 9], [15, 9], [15, 8], [15, 7], [14, 7],
+  [13, 7], [12, 7],
+  // Cánh Xanh lá (slot 4 - index 42: [11,7] -> [10,7] -> trái [9,1] -> [8,1] -> [7,1])
+  [11, 7], [10, 7], [9, 6], [9, 5], [9, 4], [9, 3],
+  [9, 2], [9, 1], [8, 1], [7, 1], [7, 2], [7, 3], // dự phòng khép vòng an toàn
+].slice(0, 56);
+
+const RING_LEN = 56;
+
+// Vị trí ô xuất phát chuẩn trên 56 ô
+const REAL_RING = [
   [7, 2], [7, 3], [7, 4], [7, 5], [7, 6], [7, 7],
   [6, 7], [5, 7], [4, 7], [3, 7], [2, 7], [1, 7],
-  [1, 8],
-  [1, 9], [2, 9], [3, 9], [4, 9], [5, 9], [6, 9],
-  [7, 9], [7, 10], [7, 11], [7, 12], [7, 13], [7, 14],
-  [7, 15], [8, 15],
-  [9, 15], [9, 14], [9, 13], [9, 12], [9, 11], [9, 10],
-  [9, 9], [10, 9], [11, 9], [12, 9], [13, 9], [14, 9],
-  [15, 9], [15, 8],
-  [15, 7], [14, 7], [13, 7], [12, 7], [11, 7], [10, 7],
-  [9, 7], [9, 6], [9, 5], [9, 4], [9, 3], [9, 2],
-  [9, 1], [8, 1], [7, 1],
+  [1, 8], [1, 9],
+  [2, 9], [3, 9], [4, 9], [5, 9], [6, 9], [7, 9],
+  [7, 10], [7, 11], [7, 12], [7, 13], [7, 14], [7, 15],
+  [8, 15], [9, 15],
+  [9, 14], [9, 13], [9, 12], [9, 11], [9, 10], [9, 9],
+  [10, 9], [11, 9], [12, 9], [13, 9], [14, 9], [15, 9],
+  [15, 8], [15, 7],
+  [14, 7], [13, 7], [12, 7], [11, 7], [10, 7], [9, 7],
+  [9, 6], [9, 5], [9, 4], [9, 3], [9, 2], [9, 1],
+  [8, 1], [7, 1],
 ];
-
-const RING_LEN = RING.length; // 56 ô chuẩn
 
 const START_INDEX = {
   1: 0,   // Xanh dương [7,2]
@@ -160,24 +155,20 @@ function renderDieHtml(val, extraCls = "", dieIdx = 0) {
 
 // Trạng thái 1 quân ngựa:
 // { state: "yard" | "track" | "home", pos: number }
-// - track: pos là số bước đã đi từ cửa xuất phát (0 .. 55)
-// - home: pos là bậc đích (1 .. 6)
 function ringPosOf(slot, steps) {
   return (START_INDEX[slot] + steps) % RING_LEN;
 }
 
-function isSpawnRoll(dice, mode) {
-  if (mode === 1) return dice[0] === 1 || dice[0] === 6;
-  return dice[0] === dice[1] || dice.includes(6);
+function isDoubleRoll(dice, mode) {
+  return mode === 2 && dice.length === 2 && dice[0] === dice[1];
 }
 
 function isExtraTurnRoll(dice, mode) {
   if (mode === 1) return dice[0] === 6;
-  return dice[0] === dice[1] || dice[0] === 6 || dice[1] === 6;
+  return isDoubleRoll(dice, mode) || dice[0] === 6 || dice[1] === 6;
 }
 
 function isBlockedOnTrack(st, slot, fromSteps, toSteps) {
-  // Kiểm tra có quân nào cản trên đường từ (fromSteps + 1) đến (toSteps - 1) không
   const order = st.turnOrder || [];
   for (let step = fromSteps + 1; step < toSteps; step++) {
     const rIdx = ringPosOf(slot, step);
@@ -218,12 +209,23 @@ function canMovePiece(st, slot, pieceIdx, dieVal) {
   const p = st.pieces?.[slot]?.[pieceIdx];
   if (!p) return null;
 
+  const isDouble = isDoubleRoll(st.dice || [], st.diceMode);
+
   if (p.state === "yard") {
-    // Xuất chuồng khi xúc xắc là 6 (hoặc 1 nếu chế độ 1 xúc xắc)
-    if (st.diceMode === 1 ? (dieVal === 1 || dieVal === 6) : dieVal === 6) {
+    // 1 xúc xắc: ra 1 hoặc 6 | 2 xúc xắc: ra 6 hoặc ra đôi
+    const canSpawn = st.diceMode === 1
+      ? (dieVal === 1 || dieVal === 6)
+      : (dieVal === 6 || isDouble);
+
+    if (canSpawn) {
       const startRing = START_INDEX[slot];
       if (isOccupiedBySelf(st, slot, "track", 0)) return null;
-      return { action: "spawn", toState: "track", toPos: 0, kick: isOccupiedByEnemyOnTrack(st, slot, startRing) };
+      return {
+        action: "spawn",
+        toState: "track",
+        toPos: 0,
+        kick: isOccupiedByEnemyOnTrack(st, slot, startRing),
+      };
     }
     return null;
   }
@@ -234,14 +236,20 @@ function canMovePiece(st, slot, pieceIdx, dieVal) {
       if (isBlockedOnTrack(st, slot, p.pos, nextSteps)) return null;
       if (isOccupiedBySelf(st, slot, "track", nextSteps)) return null;
       const rIdx = ringPosOf(slot, nextSteps);
-      return { action: "move", toState: "track", toPos: nextSteps, steps: dieVal, kick: isOccupiedByEnemyOnTrack(st, slot, rIdx) };
+      return {
+        action: "move",
+        toState: "track",
+        toPos: nextSteps,
+        steps: dieVal,
+        kick: isOccupiedByEnemyOnTrack(st, slot, rIdx),
+      };
     }
-    // Vào cột đích
-    const homeTarget = nextSteps - RING_LEN + 1; // 1..6
+    // Vào cột đích (bậc 1..6)
+    const homeTarget = nextSteps - RING_LEN + 1;
     if (homeTarget >= 1 && homeTarget <= 6) {
       if (isBlockedOnTrack(st, slot, p.pos, RING_LEN)) return null;
-      // Kiểm tra có quân mình chặn trong cột đích không
       const myPcs = st.pieces?.[slot] || [];
+      // Không được đứng trùng ô hoặc nhảy qua quân mình đang nằm ở ô thấp hơn/bằng
       for (const mp of myPcs) {
         if (mp.state === "home" && mp.pos <= homeTarget) return null;
       }
@@ -331,6 +339,7 @@ export function mountCoca(container, ctx) {
   let selectedDieIdx = 0;
   let isRolling = false;
   let lastEventId = null;
+  let initialSnapLoaded = false;
   let unsub = null;
   let destroyed = false;
 
@@ -396,14 +405,16 @@ export function mountCoca(container, ctx) {
 
           if (!hasMove) {
             cur.rolled = false;
-            cur.lastAction = `${nameOf(mySlot)} gieo được ${diceText} — không có nước đi, mất lượt!`;
+            cur.lastAction = `${nameOf(mySlot)} gieo được ${diceText} — không có nước đi${cur.extraTurn ? ", được gieo lại!" : ", mất lượt!"}`;
             if (!cur.extraTurn) {
               cur.turnIndex = (cur.turnIndex + 1) % cur.turnOrder.length;
+            } else {
+              cur.extraTurn = false;
             }
           } else {
             cur.lastAction = `${nameOf(mySlot)} gieo được ${diceText}. Hãy chọn quân ngựa để đi!`;
           }
-          cur.lastEvent = { id: serverNow(), type: "roll", slot: mySlot };
+          cur.lastEvent = { id: `${serverNow()}_${Math.random()}`, type: "roll", slot: mySlot };
           cur.updatedAt = serverNow();
           return cur;
         });
@@ -461,14 +472,14 @@ export function mountCoca(container, ctx) {
       }
 
       cur.diceUsed[dieIdx] = true;
-      cur.lastEvent = { id: serverNow(), type: eventType, slot: mySlot, steps: checkMv.steps || 1 };
+      cur.lastEvent = { id: `${serverNow()}_${Math.random()}`, type: eventType, slot: mySlot, steps: checkMv.steps || 1 };
 
       // Kiểm tra thắng cuộc (4 quân đều ở ô đích 6, 5, 4, 3)
       const allHome = cur.pieces[mySlot].every((pc) => pc.state === "home");
       if (allHome) {
         cur.phase = "finished";
         cur.winner = mySlot;
-        cur.lastEvent = { id: serverNow() + 1, type: "win", slot: mySlot };
+        cur.lastEvent = { id: `${serverNow()}_win`, type: "win", slot: mySlot };
         cur.lastAction = `🎉 ${nameOf(mySlot)} đã đưa đủ 4 ngựa về đích và CHIẾN THẮNG!`;
         return cur;
       }
@@ -493,6 +504,8 @@ export function mountCoca(container, ctx) {
   function playEventSound(ev) {
     if (!ev || ev.id === lastEventId) return;
     lastEventId = ev.id;
+    if (!initialSnapLoaded) return;
+
     if (ev.type === "kick") {
       sfxKick();
     } else if (ev.type === "home") {
@@ -580,7 +593,6 @@ export function mountCoca(container, ctx) {
     const activeSlot = st.turnOrder[st.turnIndex];
     const isMyTurn = st.phase === "playing" && Number(activeSlot) === Number(mySlot);
 
-    // Xác định quân nào chọn được
     const selectableMap = new Set();
     if (isMyTurn && st.rolled) {
       const dIdx = st.diceUsed[selectedDieIdx] ? st.diceUsed.findIndex((u) => !u) : selectedDieIdx;
@@ -589,7 +601,6 @@ export function mountCoca(container, ctx) {
       }
     }
 
-    // Gom vị trí các quân trên bàn
     const trackMap = {};
     const homeMap = {};
     const yardMap = { 1: [], 2: [], 3: [], 4: [] };
@@ -607,7 +618,6 @@ export function mountCoca(container, ctx) {
       });
     });
 
-    // Vẽ 4 chuồng góc
     let html = "";
     [1, 2, 3, 4].forEach((s) => {
       const inYard = yardMap[s] || [];
@@ -627,8 +637,7 @@ export function mountCoca(container, ctx) {
       html += `<div class="ccn-yard ccn-yard-${s}">${slotsHtml}</div>`;
     });
 
-    // Vẽ 56 ô đường đua
-    RING.forEach(([r, c], rIdx) => {
+    REAL_RING.forEach(([r, c], rIdx) => {
       let startCls = "";
       if (rIdx === START_INDEX[1]) startCls = "is-start-1";
       else if (rIdx === START_INDEX[2]) startCls = "is-start-2";
@@ -646,7 +655,6 @@ export function mountCoca(container, ctx) {
       `;
     });
 
-    // Vẽ 4 cột đích 1..6
     [1, 2, 3, 4].forEach((s) => {
       HOME_COLS[s].forEach(([r, c], i) => {
         const stepNum = i + 1;
@@ -662,9 +670,7 @@ export function mountCoca(container, ctx) {
       });
     });
 
-    // Ô trung tâm đích
     html += `<div class="ccn-cell is-center" style="grid-row:8;grid-column:8;">★</div>`;
-
     return html;
   }
 
@@ -811,6 +817,7 @@ export function mountCoca(container, ctx) {
     if (destroyed) return;
     st = snap.val();
     if (st?.lastEvent) playEventSound(st.lastEvent);
+    initialSnapLoaded = true;
     render();
   });
 
