@@ -48,36 +48,7 @@ const GAMES = [
       </svg>
     `,
   },
-  {
-    id: "noitu",
-    title: "Nối Từ Đấu Trí",
-    desc: "Thử thách phản xạ tiếng Việt theo vòng, tốc độ cao cùng bạn bè",
-    players: "Sắp ra mắt",
-    playable: false,
-    logoSvg: `
-      <svg viewBox="0 0 80 80" width="62" height="62" fill="none">
-        <rect x="8" y="20" width="30" height="22" rx="7" stroke="#60a5fa" stroke-width="3" fill="rgba(59,130,246,0.14)"/>
-        <rect x="42" y="38" width="30" height="22" rx="7" stroke="#facc15" stroke-width="3" fill="rgba(250,204,21,0.12)"/>
-        <path d="M38 31 H46 V38" stroke="#e2e8f0" stroke-width="2.5" stroke-linecap="round"/>
-        <line x1="15" y1="31" x2="31" y2="31" stroke="#93c5fd" stroke-width="2.5" stroke-linecap="round"/>
-        <line x1="49" y1="49" x2="65" y2="49" stroke="#fde047" stroke-width="2.5" stroke-linecap="round"/>
-      </svg>
-    `,
-  },
-  {
-    id: "cotuong",
-    title: "Cờ Tướng Tốc Độ",
-    desc: "Đấu cờ tướng cổ điển giao diện sang trọng với đồng hồ bấm giờ",
-    players: "Sắp ra mắt",
-    playable: false,
-    logoSvg: `
-      <svg viewBox="0 0 80 80" width="62" height="62" fill="none">
-        <circle cx="40" cy="40" r="30" stroke="#ef4444" stroke-width="3.2" fill="rgba(239,68,68,0.12)"/>
-        <circle cx="40" cy="40" r="23" stroke="rgba(250,204,21,0.55)" stroke-width="1.6" stroke-dasharray="4 3"/>
-        <text x="40" y="49" text-anchor="middle" fill="#facc15" font-size="26" font-weight="700" font-family="serif">帥</text>
-      </svg>
-    `,
-  },
+ 
   {
     id: "uno",
     title: "Uno Cổ Điển",
@@ -113,7 +84,7 @@ const GAMES = [
   },
   {
     id: "tankwars",
-    title: "Tank Wars 3D",
+    title: "Tank Wars",
     desc: "Bắn xe tăng đối kháng · 3 bản đồ · 6 kỹ năng hộp bí ẩn",
     players: "2 – 4 người chơi",
     playable: true,
