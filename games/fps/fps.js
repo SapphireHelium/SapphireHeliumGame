@@ -1,7 +1,11 @@
+```javascript
 /**
  * games/fps/fps.js — Dead Zone: Đô Thị Hoang
- * Bản nâng cấp: fix lỗi hiển thị/giao diện, bỏ nút bắn trái, tâm ngắm nhỏ,
- * gunScene chống xuyên tường, hitbox đầy đủ, radar tường/súng, CDN fallback.
+ * Bản nâng cấp đồ họa & thẩm mỹ: Hậu tận thế đô thị (Post-apocalyptic gritty),
+ * procedural canvas textures + bumpMap, sky dome + FogExp2, Hemisphere/Directional/Point lighting,
+ * PCFSoftShadowMap, props môi trường, viewmodel súng kim loại xước, VFX bụi/tia lửa/chớp lửa,
+ * tối ưu cache Geometry/Material cho PC & Mobile.
+ * Giữ nguyên 100% logic gameplay, đồng bộ Firebase, điều khiển và cơ chế vũ khí.
  */
 import { db, ref, push, update, onValue, runTransaction, serverNow, SLOT_META, escapeHtml }
   from "../../js/firebase-config.js";
@@ -20,14 +24,14 @@ const MODES = {
 };
 
 const GUNS = {
-  glock:  { n: "Glock-18", dmg: 18, rate: 245, mag: 15, res: Infinity, pel: 1, spr: 0.011, recoil: 0.017, scope: 1, type: "pistol", color: 0x334155 },
-  mp5:    { n: "MP5",      dmg: 14, rate: 80,  mag: 30, res: 120,      pel: 1, spr: 0.026, recoil: 0.012, scope: 1, type: "main",   color: 0x1e293b },
-  spas12: { n: "SPAS-12",  dmg: 13, rate: 740, mag: 7,  res: 28,       pel: 8, spr: 0.075, recoil: 0.050, scope: 1, type: "main",   color: 0x475569 },
-  ak47:   { n: "AK-47",    dmg: 28, rate: 110, mag: 30, res: 120,      pel: 1, spr: 0.022, recoil: 0.028, scope: 1, type: "main",   color: 0x7c2d12 },
-  m4a1:   { n: "M4A1",     dmg: 23, rate: 90,  mag: 30, res: 120,      pel: 1, spr: 0.015, recoil: 0.018, scope: 2, type: "main",   color: 0x1f2937 },
-  scarh:  { n: "SCAR-H",   dmg: 32, rate: 130, mag: 25, res: 100,      pel: 1, spr: 0.013, recoil: 0.024, scope: 2, type: "main",   color: 0xb45309 },
-  m249:   { n: "M249",     dmg: 24, rate: 98,  mag: 75, res: 150,      pel: 1, spr: 0.031, recoil: 0.022, scope: 1, type: "main",   color: 0x3f6212 },
-  awm:    { n: "AWM",      dmg: 96, rate: 1280,mag: 5,  res: 20,       pel: 1, spr: 0.001, recoil: 0.068, scope: 8, type: "main",   color: 0x14532d },
+  glock:  { n: "Glock-18", dmg: 18, rate: 245, mag: 15, res: Infinity, pel: 1, spr: 0.011, recoil: 0.017, scope: 1, type: "pistol", color: 0x3f4752 },
+  mp5:    { n: "MP5",      dmg: 14, rate: 80,  mag: 30, res: 120,      pel: 1, spr: 0.026, recoil: 0.012, scope: 1, type: "main",   color: 0x2c333d },
+  spas12: { n: "SPAS-12",  dmg: 13, rate: 740, mag: 7,  res: 28,       pel: 8, spr: 0.075, recoil: 0.050, scope: 1, type: "main",   color: 0x4b5563 },
+  ak47:   { n: "AK-47",    dmg: 28, rate: 110, mag: 30, res: 120,      pel: 1, spr: 0.022, recoil: 0.028, scope: 1, type: "main",   color: 0x6b3a1e },
+  m4a1:   { n: "M4A1",     dmg: 23, rate: 90,  mag: 30, res: 120,      pel: 1, spr: 0.015, recoil: 0.018, scope: 2, type: "main",   color: 0x30363d },
+  scarh:  { n: "SCAR-H",   dmg: 32, rate: 130, mag: 25, res: 100,      pel: 1, spr: 0.013, recoil: 0.024, scope: 2, type: "main",   color: 0x9c6e37 },
+  m249:   { n: "M249",     dmg: 24, rate: 98,  mag: 75, res: 150,      pel: 1, spr: 0.031, recoil: 0.022, scope: 1, type: "main",   color: 0x4a5d32 },
+  awm:    { n: "AWM",      dmg: 96, rate: 1280,mag: 5,  res: 20,       pel: 1, spr: 0.001, recoil: 0.068, scope: 8, type: "main",   color: 0x354f3a },
 };
 
 const ITEMS = {
@@ -55,129 +59,131 @@ const HALF = 60;
 const CORNERS = [[-48, -48], [48, -48], [-48, 48], [48, 48]];
 const CHESTS = [
   ...[[-38, -38], [38, -38], [-38, 38], [38, 38]].map(([x, z]) => ({
-    x, z, cd: 22, color: 0x9ca3af, guns: ["mp5", "spas12"], items: ["grenade", "medkit"],
+    x, z, cd: 22, color: 0x9aa3ad, accent: 0x38bdf8, guns: ["mp5", "spas12"], items: ["grenade", "medkit"],
   })),
   ...[[0, -38], [0, 38], [-38, 0], [38, 0]].map(([x, z]) => ({
-    x, z, cd: 30, color: 0x3b82f6, guns: ["ak47", "m4a1", "scarh"], items: ["grenade", "smoke", "medkit"],
+    x, z, cd: 30, color: 0x3b82f6, accent: 0x22d3ee, guns: ["ak47", "m4a1", "scarh"], items: ["grenade", "smoke", "medkit"],
   })),
-  { x: 0, z: 0, cd: 40, color: 0xfacc15, guns: ["awm", "m249", "scarh"], items: ["grenade", "smoke", "medkit"] },
+  { x: 0, z: 0, cd: 40, color: 0xf59e0b, accent: 0xfde047, guns: ["awm", "m249", "scarh"], items: ["grenade", "smoke", "medkit"] },
 ];
 
 // [x, z, rộng, sâu, cao, màu, loại: "wall"|"container"|"crate"|"car"]
 const WALLS = [
   // Tường bao quanh 120x120
-  [0, -HALF, 122, 1.8, 7.2, 0x3f3f46, "wall"], [0, HALF, 122, 1.8, 7.2, 0x3f3f46, "wall"],
-  [-HALF, 0, 1.8, 122, 7.2, 0x3f3f46, "wall"], [HALF, 0, 1.8, 122, 7.2, 0x3f3f46, "wall"],
+  [0, -HALF, 122, 1.8, 7.2, 0x56595c, "wall"], [0, HALF, 122, 1.8, 7.2, 0x56595c, "wall"],
+  [-HALF, 0, 1.8, 122, 7.2, 0x56595c, "wall"], [HALF, 0, 1.8, 122, 7.2, 0x56595c, "wall"],
   // Quảng trường trung tâm (4 góc che chắn)
-  [-12, -12, 8, 1.6, 3.2, 0x78716c, "wall"], [12, 12, 8, 1.6, 3.2, 0x78716c, "wall"],
-  [-12, 12, 1.6, 8, 3.2, 0x78716c, "wall"], [12, -12, 1.6, 8, 3.2, 0x78716c, "wall"],
+  [-12, -12, 8, 1.6, 3.2, 0x7d766d, "wall"], [12, 12, 8, 1.6, 3.2, 0x7d766d, "wall"],
+  [-12, 12, 1.6, 8, 3.2, 0x7d766d, "wall"], [12, -12, 1.6, 8, 3.2, 0x7d766d, "wall"],
   // Xe bỏ hoang che chắn chéo
-  [-18, -16, 2.6, 5.2, 1.5, 0x991b1b, "car"], [18, 16, 2.6, 5.2, 1.5, 0x334155, "car"],
+  [-18, -16, 2.6, 5.2, 1.5, 0x8f2c24, "car"], [18, 16, 2.6, 5.2, 1.5, 0x3b4856, "car"],
   // Container & tòa nhà 4 góc
-  [-28, -26, 12, 4.2, 4.2, 0xc2410c, "container"], [-34, -14, 4.2, 12, 4.2, 0x1d4ed8, "container"],
-  [28, -28, 13, 13, 9, 0x57534e, "wall"],
-  [-26, 28, 14, 4.2, 4.2, 0xb45309, "container"],
-  [28, 28, 16, 6, 5.5, 0x44403c, "wall"], [34, 14, 4.2, 10, 4.0, 0x0e7490, "container"],
+  [-28, -26, 12, 4.2, 4.2, 0xa84820, "container"], [-34, -14, 4.2, 12, 4.2, 0x2c527a, "container"],
+  [28, -28, 13, 13, 9, 0x6b6761, "wall"],
+  [-26, 28, 14, 4.2, 4.2, 0x996528, "container"],
+  [28, 28, 16, 6, 5.5, 0x5b5752, "wall"], [34, 14, 4.2, 10, 4.0, 0x24626e, "container"],
   // Nhà nhỏ khu mở rộng
-  [-46, -24, 9, 8, 6.5, 0x64748b, "wall"], [46, -24, 8, 10, 6.5, 0x52525b, "wall"],
-  [-46, 24, 10, 8, 6.5, 0x57534e, "wall"], [46, 24, 9, 9, 6.5, 0x475569, "wall"],
+  [-46, -24, 9, 8, 6.5, 0x6a7178, "wall"], [46, -24, 8, 10, 6.5, 0x5f6266, "wall"],
+  [-46, 24, 10, 8, 6.5, 0x635f59, "wall"], [46, 24, 9, 9, 6.5, 0x545d66, "wall"],
   // Vật che chắn trên đường chính
-  [0, -22, 9, 2.2, 2.4, 0xa8a29e, "wall"], [0, 22, 9, 2.2, 2.4, 0xa8a29e, "wall"],
-  [-22, 0, 2.2, 9, 2.4, 0xa8a29e, "wall"], [22, 0, 2.2, 9, 2.4, 0xa8a29e, "wall"],
-  [-46, 0, 4.5, 11, 3.6, 0x52525b, "container"], [46, 0, 4.5, 11, 3.6, 0x52525b, "container"],
-  [0, -46, 11, 3.5, 3.6, 0x52525b, "container"], [0, 46, 11, 3.5, 3.6, 0x52525b, "container"],
+  [0, -22, 9, 2.2, 2.4, 0x8f887d, "wall"], [0, 22, 9, 2.2, 2.4, 0x8f887d, "wall"],
+  [-22, 0, 2.2, 9, 2.4, 0x8f887d, "wall"], [22, 0, 2.2, 9, 2.4, 0x8f887d, "wall"],
+  [-46, 0, 4.5, 11, 3.6, 0x5a6066, "container"], [46, 0, 4.5, 11, 3.6, 0x5a6066, "container"],
+  [0, -46, 11, 3.5, 3.6, 0x5a6066, "container"], [0, 46, 11, 3.5, 3.6, 0x5a6066, "container"],
   // Thùng gỗ rải rác
-  [-16, -32, 2.4, 2.4, 2.2, 0x92400e, "crate"], [16, -32, 2.4, 2.4, 2.2, 0x92400e, "crate"],
-  [-16, 32, 2.4, 2.4, 2.2, 0x92400e, "crate"], [16, 32, 2.4, 2.4, 2.2, 0x92400e, "crate"],
-  [-32, -38, 2.4, 2.4, 2.2, 0x92400e, "crate"], [32, 38, 2.4, 2.4, 2.2, 0x92400e, "crate"],
+  [-16, -32, 2.4, 2.4, 2.2, 0x8c5a2b, "crate"], [16, -32, 2.4, 2.4, 2.2, 0x8c5a2b, "crate"],
+  [-16, 32, 2.4, 2.4, 2.2, 0x8c5a2b, "crate"], [16, 32, 2.4, 2.4, 2.2, 0x8c5a2b, "crate"],
+  [-32, -38, 2.4, 2.4, 2.2, 0x8c5a2b, "crate"], [32, 38, 2.4, 2.4, 2.2, 0x8c5a2b, "crate"],
 ];
 
 const CSS = `
-.fps-wrap{position:relative;height:min(82dvh,760px);height:min(82vh,760px);min-height:280px;border-radius:14px;overflow:hidden;background:#0f172a;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,-apple-system,sans-serif}
+.fps-wrap{position:relative;height:min(82dvh,760px);height:min(82vh,760px);min-height:280px;border-radius:14px;overflow:hidden;background:#1a1c1e;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,-apple-system,sans-serif}
 @supports(height:100dvh){.fps-wrap{height:min(82dvh,760px)}}
 .fps-wrap:fullscreen,.fps-wrap:-webkit-full-screen{height:100dvh!important;width:100vw!important;border-radius:0;max-height:none}
 .fps-wrap canvas.fps-gl{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;z-index:0}
 
-.fps-hud-top{position:absolute;top:10px;left:10px;background:rgba(2,6,23,.72);backdrop-filter:blur(6px);border:1px solid rgba(148,163,184,.3);border-radius:10px;padding:6px 10px;font-size:12px;line-height:1.35;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.35);z-index:5;min-width:128px;max-width:44vw}
-.fps-head-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:800;color:#facc15;font-size:12px;margin-bottom:3px;border-bottom:1px solid rgba(148,163,184,.2);padding-bottom:2px}
+.fps-hud-top{position:absolute;top:10px;left:10px;background:rgba(15,18,22,.72);backdrop-filter:blur(6px);border:1px solid rgba(245,158,11,.28);border-radius:10px;padding:6px 10px;font-size:12px;line-height:1.35;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.4);z-index:5;min-width:128px;max-width:44vw}
+.fps-head-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:800;color:#fbbf24;font-size:12px;margin-bottom:3px;border-bottom:1px solid rgba(148,163,184,.2);padding-bottom:2px;letter-spacing:.3px}
 .fps-scores{display:flex;flex-direction:column;gap:2px}
 .fps-sc-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;font-size:11px;color:#e2e8f0}
 .fps-sc-name{display:flex;align-items:center;gap:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:110px}
-.fps-dot{width:7px;height:7px;border-radius:50%;flex:none}
+.fps-dot{width:7px;height:7px;border-radius:50%;flex:none;box-shadow:0 0 4px currentColor}
 .fps-sc-kd{font-variant-numeric:tabular-nums;color:#cbd5e1}
 .fps-sc-row.me .fps-sc-name{color:#fde047}
 
 .fps-feed{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;z-index:5;max-width:42vw}
-.fps-feed-item{background:rgba(2,6,23,.78);border:1px solid rgba(248,113,113,.45);border-radius:999px;padding:2px 10px;font-size:11px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.fps-feed-item.info{border-color:rgba(250,204,21,.5);color:#fef08a}
+.fps-feed-item{background:rgba(15,18,22,.8);border:1px solid rgba(248,113,113,.45);border-radius:999px;padding:2px 10px;font-size:11px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.fps-feed-item.info{border-color:rgba(245,158,11,.55);color:#fef08a}
 
-.fps-radar{position:absolute;top:10px;right:10px;width:96px;height:96px;border-radius:12px;background:rgba(2,6,23,.78);border:1.5px solid rgba(250,204,21,.55);pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.4);z-index:5}
-.fps-fs-btn{position:absolute;top:10px;right:114px;width:30px;height:30px;border-radius:8px;border:1px solid rgba(148,163,184,.4);background:rgba(2,6,23,.68);color:#e2e8f0;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:6;padding:0;backdrop-filter:blur(4px)}
-.fps-fs-btn:hover{border-color:#facc15;color:#facc15}
+.fps-radar{position:absolute;top:10px;right:10px;width:96px;height:96px;border-radius:12px;background:rgba(12,15,19,.82);border:1.5px solid rgba(245,158,11,.52);pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.48);z-index:5}
+.fps-fs-btn{position:absolute;top:10px;right:114px;width:30px;height:30px;border-radius:8px;border:1px solid rgba(148,163,184,.38);background:rgba(15,18,22,.7);color:#e2e8f0;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:6;padding:0;backdrop-filter:blur(4px)}
+.fps-fs-btn:hover{border-color:#f59e0b;color:#fbbf24}
 
-.fps-cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:14px;height:14px;pointer-events:none;transition:transform .05s;z-index:4}
-.fps-cross i{position:absolute;background:rgba(255,255,255,.94);box-shadow:0 0 2px rgba(0,0,0,.95)}
-.fps-cross .h{height:1.5px;width:4px;top:6.25px}
-.fps-cross .v{width:1.5px;height:4px;left:6.25px}
-.fps-cross .dot{width:2px;height:2px;left:6px;top:6px;border-radius:50%}
-.fps-cross.hit i{background:#ef4444}
-.fps-cross.ads{opacity:.82}
+/* Tâm ngắm tối giản, sắc nét, phản hồi giãn khi bắn */
+.fps-cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:18px;height:18px;pointer-events:none;transition:transform .045s ease-out;z-index:4}
+.fps-cross i{position:absolute;background:rgba(255,255,255,.94);box-shadow:0 0 2px rgba(0,0,0,.95),0 0 4px rgba(0,0,0,.55);border-radius:1px}
+.fps-cross .h{height:1.5px;width:4.5px;top:8.25px}
+.fps-cross .v{width:1.5px;height:4.5px;left:8.25px}
+.fps-cross .dot{width:2px;height:2px;left:8px;top:8px;border-radius:50%;background:#fde047}
+.fps-cross.hit i{background:#ff4d4d}
+.fps-cross.ads{opacity:.88}
 
-.fps-hitmark{position:absolute;left:50%;top:50%;width:12px;height:12px;transform:translate(-50%,-50%) rotate(45deg);pointer-events:none;opacity:0;z-index:4;transition:opacity .06s}
+.fps-hitmark{position:absolute;left:50%;top:50%;width:14px;height:14px;transform:translate(-50%,-50%) rotate(45deg);pointer-events:none;opacity:0;z-index:4;transition:opacity .06s}
 .fps-hitmark.on{opacity:1}
-.fps-hitmark::before,.fps-hitmark::after{content:"";position:absolute;background:#ef4444;box-shadow:0 0 2px #000}
-.fps-hitmark::before{left:0;right:0;top:5px;height:2px}
-.fps-hitmark::after{top:0;bottom:0;left:5px;width:2px}
+.fps-hitmark::before,.fps-hitmark::after{content:"";position:absolute;background:#ff4d4d;box-shadow:0 0 3px #000}
+.fps-hitmark::before{left:0;right:0;top:6px;height:2px}
+.fps-hitmark::after{top:0;bottom:0;left:6px;width:2px}
 
 .fps-scope{position:absolute;inset:0;pointer-events:none;display:none;z-index:3}
 .fps-scope.on{display:block}
-.fps-scope.x2{background:radial-gradient(circle,transparent 42%,rgba(2,6,23,.9) 44.5%,#000 100%)}
-.fps-scope.x8{background:radial-gradient(circle,transparent 33%,rgba(2,6,23,.96) 35%,#000 100%)}
+.fps-scope.x2{background:radial-gradient(circle,transparent 42%,rgba(10,12,15,.92) 44.5%,#000 100%)}
+.fps-scope.x8{background:radial-gradient(circle,transparent 33%,rgba(10,12,15,.97) 35%,#000 100%)}
 .fps-scope::before,.fps-scope::after{content:"";position:absolute;background:rgba(0,0,0,.88)}
 .fps-scope::before{left:0;right:0;top:50%;height:1px;transform:translateY(-50%)}
 .fps-scope::after{top:0;bottom:0;left:50%;width:1px;transform:translateX(-50%)}
-.fps-scope-dot{position:absolute;left:50%;top:50%;width:4px;height:4px;border-radius:50%;background:#ef4444;transform:translate(-50%,-50%);box-shadow:0 0 4px #ef4444}
-.fps-scope-tag{position:absolute;top:56%;left:50%;transform:translateX(-50%);font-size:11px;font-weight:800;color:#facc15;text-shadow:0 1px 3px #000;letter-spacing:.5px}
+.fps-scope-dot{position:absolute;left:50%;top:50%;width:4px;height:4px;border-radius:50%;background:#ef4444;transform:translate(-50%,-50%);box-shadow:0 0 5px #ef4444}
+.fps-scope-tag{position:absolute;top:56%;left:50%;transform:translateX(-50%);font-size:11px;font-weight:800;color:#fbbf24;text-shadow:0 1px 3px #000;letter-spacing:.6px}
 
 .fps-damage{position:absolute;inset:0;pointer-events:none;z-index:2;box-shadow:none}
-.fps-shield{position:absolute;top:58%;left:50%;transform:translateX(-50%);background:rgba(14,116,144,.82);border:1px solid #38bdf8;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:700;display:none;z-index:5;pointer-events:none}
+.fps-vignette{position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(circle at center,transparent 62%,rgba(15,12,10,.32) 100%)}
+.fps-shield{position:absolute;top:58%;left:50%;transform:translateX(-50%);background:rgba(14,116,144,.82);border:1px solid #22d3ee;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:700;display:none;z-index:5;pointer-events:none;box-shadow:0 0 12px rgba(34,211,238,.35)}
 .fps-prog{position:absolute;top:55%;left:50%;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:3px;z-index:5;pointer-events:none;min-width:110px}
 .fps-prog.on{display:flex}
 .fps-prog-txt{font-size:11px;font-weight:800;text-shadow:0 1px 3px #000;color:#f8fafc}
-.fps-prog-bar{width:110px;height:6px;border-radius:999px;background:rgba(2,6,23,.82);border:1px solid rgba(255,255,255,.35);overflow:hidden}
-.fps-prog-fill{height:100%;width:0%;background:#facc15;transition:none}
-.fps-respawn{position:absolute;top:38%;left:50%;transform:translateX(-50%);background:rgba(2,6,23,.82);border:1px solid rgba(248,113,113,.6);border-radius:12px;padding:8px 16px;font-size:13px;font-weight:800;text-align:center;display:none;z-index:6;pointer-events:none}
+.fps-prog-bar{width:110px;height:5px;border-radius:999px;background:rgba(12,15,19,.85);border:1px solid rgba(255,255,255,.32);overflow:hidden}
+.fps-prog-fill{height:100%;width:0%;background:#f59e0b;transition:none}
+.fps-respawn{position:absolute;top:38%;left:50%;transform:translateX(-50%);background:rgba(15,18,22,.85);border:1px solid rgba(248,113,113,.6);border-radius:12px;padding:8px 16px;font-size:13px;font-weight:800;text-align:center;display:none;z-index:6;pointer-events:none}
 .fps-respawn.on{display:block}
 
 .fps-bottom{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;z-index:6;max-width:96%;pointer-events:none}
-.fps-vitals{display:flex;align-items:center;gap:8px;background:rgba(2,6,23,.78);backdrop-filter:blur(4px);border:1px solid rgba(148,163,184,.3);border-radius:999px;padding:3px 10px;font-size:11px;font-weight:800}
+.fps-vitals{display:flex;align-items:center;gap:8px;background:rgba(15,18,22,.78);backdrop-filter:blur(5px);border:1px solid rgba(245,158,11,.25);border-radius:999px;padding:3px 10px;font-size:11px;font-weight:800;box-shadow:0 2px 10px rgba(0,0,0,.35)}
 .fps-bar-wrap{display:flex;align-items:center;gap:4px}
-.fps-bar{width:76px;height:7px;border-radius:999px;background:rgba(30,41,59,.95);overflow:hidden}
+.fps-bar{width:76px;height:6px;border-radius:999px;background:rgba(30,35,42,.95);overflow:hidden}
 .fps-bar i{display:block;height:100%;width:100%;transition:width .12s,background .15s}
-.fps-bar.ar i{background:#38bdf8}
+.fps-bar.ar i{background:#22d3ee}
 .fps-bar.ar{width:44px}
 .fps-hotbar{display:flex;gap:5px;pointer-events:auto;max-width:100%;overflow-x:auto;scrollbar-width:none;padding:2px}
 .fps-hotbar::-webkit-scrollbar{display:none}
-.fps-slot{min-width:60px;background:rgba(15,23,42,.84);border:1.5px solid #475569;border-radius:10px;padding:4px 5px;display:flex;flex-direction:column;align-items:center;cursor:pointer;color:#e2e8f0;font-size:10px;font-weight:700;line-height:1.15;transition:border-color .12s,transform .12s;flex:none}
-.fps-slot.on{border-color:#facc15;background:rgba(30,41,59,.95);color:#fff;transform:translateY(-2px)}
-.fps-slot.empty{opacity:.42}
+.fps-slot{min-width:60px;background:rgba(18,22,27,.84);border:1.5px solid #4b5563;border-radius:10px;padding:4px 5px;display:flex;flex-direction:column;align-items:center;cursor:pointer;color:#e2e8f0;font-size:10px;font-weight:700;line-height:1.15;transition:border-color .12s,transform .12s,background .12s;flex:none}
+.fps-slot.on{border-color:#f59e0b;background:rgba(42,36,26,.92);color:#fff;transform:translateY(-2px);box-shadow:0 4px 12px rgba(245,158,11,.2)}
+.fps-slot.empty{opacity:.4}
 .fps-slot svg{width:24px;height:17px}
 .fps-slot small{font-size:9px;color:#cbd5e1;font-variant-numeric:tabular-nums}
 
-.fps-pickup{position:absolute;bottom:112px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:7px;background:rgba(15,23,42,.92);border:1.5px solid #facc15;border-radius:999px;padding:5px 14px;cursor:pointer;z-index:7;font-weight:800;font-size:12px;box-shadow:0 6px 18px rgba(0,0,0,.45);white-space:nowrap}
-.fps-pickup svg{width:24px;height:18px;color:#facc15}
+.fps-pickup{position:absolute;bottom:112px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:7px;background:rgba(18,22,27,.92);border:1.5px solid #f59e0b;border-radius:999px;padding:5px 14px;cursor:pointer;z-index:7;font-weight:800;font-size:12px;box-shadow:0 6px 18px rgba(0,0,0,.5);white-space:nowrap}
+.fps-pickup svg{width:24px;height:18px;color:#fbbf24}
 .fps-pickup.on{display:flex}
 
-.fps-joy{position:absolute;left:18px;bottom:76px;width:98px;height:98px;border-radius:50%;background:rgba(15,23,42,.38);border:2px solid rgba(255,255,255,.28);display:none;touch-action:none;z-index:6}
-.fps-joy-knob{position:absolute;left:31px;top:31px;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.5);pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.fps-joy{position:absolute;left:18px;bottom:76px;width:98px;height:98px;border-radius:50%;background:rgba(15,18,22,.4);border:2px solid rgba(255,255,255,.26);display:none;touch-action:none;z-index:6}
+.fps-joy-knob{position:absolute;left:31px;top:31px;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.48);pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .fps-touch{position:absolute;inset:0;pointer-events:none;display:none;z-index:6}
-.fps-tbtn{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid rgba(255,255,255,.42);background:rgba(15,23,42,.58);color:#fff;font:800 10px inherit;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1px;touch-action:none;backdrop-filter:blur(3px);transition:transform .08s}
+.fps-tbtn{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid rgba(255,255,255,.38);background:rgba(15,18,22,.6);color:#fff;font:800 10px inherit;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1px;touch-action:none;backdrop-filter:blur(3px);transition:transform .08s}
 .fps-tbtn svg{width:20px;height:20px;pointer-events:none}
 .fps-tbtn span{pointer-events:none;line-height:1}
-.fps-tbtn.fire{right:68px;bottom:86px;width:72px;height:72px;border-color:rgba(254,202,202,.92);background:rgba(220,38,38,.78);box-shadow:0 0 0 4px rgba(239,68,68,.24),0 6px 20px rgba(0,0,0,.45)}
+.fps-tbtn.fire{right:68px;bottom:86px;width:72px;height:72px;border-color:rgba(253,186,116,.92);background:rgba(217,70,22,.82);box-shadow:0 0 0 4px rgba(245,158,11,.25),0 6px 20px rgba(0,0,0,.5)}
 .fps-tbtn.fire svg{width:28px;height:28px}
-.fps-tbtn.scope{right:18px;bottom:150px;width:50px;height:50px;border-color:rgba(250,204,21,.8);background:rgba(15,23,42,.68)}
-.fps-tbtn.scope.on{background:rgba(133,77,14,.85);border-color:#fde047}
+.fps-tbtn.scope{right:18px;bottom:150px;width:50px;height:50px;border-color:rgba(245,158,11,.8);background:rgba(18,22,27,.72)}
+.fps-tbtn.scope.on{background:rgba(146,64,14,.88);border-color:#fde047}
 .fps-tbtn.jump{right:12px;bottom:88px;width:48px;height:48px}
 .fps-tbtn.reload{right:148px;bottom:78px;width:48px;height:48px}
 .fps-tbtn:active{transform:scale(.92)}
@@ -208,23 +214,23 @@ const CSS = `
   .fps-pickup{bottom:102px}
 }
 
-.fps-rotate{position:absolute;inset:0;background:rgba(2,6,23,.94);z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center}
+.fps-rotate{position:absolute;inset:0;background:rgba(10,12,15,.95);z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center}
 .fps-rotate.on{display:flex}
-.fps-rotate-icon{width:48px;height:48px;border:3px solid #facc15;border-radius:10px;position:relative;animation:fpsRot 1.8s ease-in-out infinite}
-.fps-rotate-icon::after{content:"";position:absolute;bottom:5px;left:50%;transform:translateX(-50%);width:12px;height:3px;border-radius:2px;background:#facc15}
+.fps-rotate-icon{width:48px;height:48px;border:3px solid #f59e0b;border-radius:10px;position:relative;animation:fpsRot 1.8s ease-in-out infinite}
+.fps-rotate-icon::after{content:"";position:absolute;bottom:5px;left:50%;transform:translateX(-50%);width:12px;height:3px;border-radius:2px;background:#f59e0b}
 @keyframes fpsRot{0%,15%{transform:rotate(0deg)}45%,75%{transform:rotate(-90deg)}100%{transform:rotate(0deg)}}
 
-.fps-menu{position:absolute;inset:0;background:radial-gradient(circle at top,#1e293be6,#020617f5);display:flex;overflow-y:auto;padding:12px;z-index:20}
-.fps-menu-card{margin:auto;width:min(520px,100%);display:flex;flex-direction:column;align-items:center;gap:9px;text-align:center;background:rgba(15,23,42,.55);border:1px solid rgba(148,163,184,.25);border-radius:16px;padding:14px 16px}
-.fps-menu-card h2{margin:0;font-size:20px;color:#facc15}
+.fps-menu{position:absolute;inset:0;background:radial-gradient(circle at top,rgba(56,48,40,.88),rgba(10,12,15,.95));display:flex;overflow-y:auto;padding:12px;z-index:20}
+.fps-menu-card{margin:auto;width:min(520px,100%);display:flex;flex-direction:column;align-items:center;gap:9px;text-align:center;background:rgba(20,23,28,.75);border:1px solid rgba(245,158,11,.28);border-radius:16px;padding:14px 16px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.fps-menu-card h2{margin:0;font-size:20px;color:#fbbf24;letter-spacing:.4px}
 .fps-hint{font-size:11px;color:#cbd5e1;line-height:1.4}
 .fps-mode-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
 .fps-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px}
-.fps-btn{border:1px solid #64748b;background:#1e293b;color:#fff;border-radius:11px;padding:8px 13px;font:700 13px inherit;cursor:pointer;transition:transform .1s,border-color .15s,background .15s}
+.fps-btn{border:1px solid #64748b;background:#1f242c;color:#fff;border-radius:11px;padding:8px 13px;font:700 13px inherit;cursor:pointer;transition:transform .1s,border-color .15s,background .15s}
 .fps-btn small{font-weight:500;font-size:10px;color:#cbd5e1;display:block;margin-top:2px}
-.fps-btn:hover{border-color:#94a3b8;transform:translateY(-1px)}
-.fps-btn.on{border-color:#facc15;background:#854d0e}
-.fps-btn.on small{color:#fef9c3}
+.fps-btn:hover{border-color:#f59e0b;transform:translateY(-1px)}
+.fps-btn.on{border-color:#f59e0b;background:#92400e}
+.fps-btn.on small{color:#fef3c7}
 .fps-btn.ghost{background:transparent;border-color:rgba(148,163,184,.45);color:#cbd5e1;font-size:12px}
 .fps-err{color:#fca5a5;font-size:13px;line-height:1.5}
 `;
@@ -253,20 +259,22 @@ export function mountFps(container, ctx) {
   let state = null, T = null, renderer = null, scene = null, camera = null;
   let gunScene = null, gunCamera = null, gunPivot = null, muzzleFlash = null, muzzleLight = null;
   let zone = null, ray = null, ac = null, noiseBuf = null, raf = 0, unsub = null, ro = null;
+  let dustPoints = null, dustPositions = null, dustSpeeds = null;
   let dead = false, dismissedRotate = false, contextLost = false;
   let me = null, round = null, lastW = 0, lastH = 0;
   let menuHtml = "", hotbarHtml = "", topHtml = "", feedHtml = "";
   let lastT = 0, lastSend = 0, lastShot = 0, lastShotEvt = 0, firing = false, nearC = 0;
   let recoilPitch = 0, recoilKick = 0, hitTimer = 0, dmgFlash = 0, muzzleTimer = 0;
-  let walkBob = 0, scoped = false, ads = false, activeDrop = null, sprinting = false;
+  let walkBob = 0, idleTime = 0, scoped = false, ads = false, activeDrop = null, sprinting = false;
   let joyId = null, joyCx = 0, joyCy = 0, lookId = null, lookX = 0, lookY = 0;
   let fireId = null, fireX = 0, fireY = 0, zoneClock = 0;
 
-  const models = {}, gunModels = {}, texCache = {}, drops = {}, keys = {}, seen = new Set();
-  const fxList = [], tracers = [], sparks = [], projectiles = [], pings = [], feed = [];
+  const models = {}, gunModels = {}, texCache = {}, matCache = {}, geoCache = {}, drops = {}, keys = {}, seen = new Set();
+  const fxList = [], tracers = [], sparks = [], projectiles = [], pings = [], feed = [], lampBulbs = [];
   const move = { x: 0, z: 0 };
 
   container.innerHTML = `<style>${CSS}</style><div class="fps-wrap">
+    <div class="fps-vignette"></div>
     <div class="fps-damage"></div>
     <div class="fps-scope"><div class="fps-scope-dot"></div><div class="fps-scope-tag"></div></div>
     <div class="fps-cross">
@@ -288,7 +296,7 @@ export function mountFps(container, ctx) {
     <div class="fps-bottom">
       <div class="fps-vitals">
         <div class="fps-bar-wrap"><span style="color:#f87171">❤</span><div class="fps-bar hp"><i class="fps-hp-fill"></i></div><span class="fps-hp-num">100</span></div>
-        <div class="fps-bar-wrap"><span style="color:#38bdf8">🛡</span><div class="fps-bar ar"><i class="fps-ar-fill"></i></div><span class="fps-ar-num">0</span></div>
+        <div class="fps-bar-wrap"><span style="color:#22d3ee">🛡</span><div class="fps-bar ar"><i class="fps-ar-fill"></i></div><span class="fps-ar-num">0</span></div>
       </div>
       <div class="fps-hotbar"></div>
     </div>
@@ -454,59 +462,508 @@ export function mountFps(container, ctx) {
     tone(95, 0.35, 0.16 * atten, "sawtooth", 28);
   }
 
-  function getTex(kind, ru = 1, rv = 1) {
-    const key = `${kind}_${ru}_${rv}`;
-    if (texCache[key]) return texCache[key];
-    const c = document.createElement("canvas");
-    c.width = c.height = 128;
-    const g = c.getContext("2d");
-    if (kind === "ground") {
-      g.fillStyle = "#7a736a"; g.fillRect(0, 0, 128, 128);
-      for (let i = 0; i < 900; i++) {
-        g.fillStyle = i % 2 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.08)";
-        g.fillRect(Math.random() * 128, Math.random() * 128, 2 + (i % 3), 2 + (i % 2));
-      }
-      g.strokeStyle = "rgba(0,0,0,0.08)"; g.lineWidth = 1;
-      for (let i = 0; i < 128; i += 32) {
-        g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.stroke();
-        g.beginPath(); g.moveTo(0, i); g.lineTo(128, i); g.stroke();
-      }
-    } else if (kind === "wall") {
-      g.fillStyle = "#f1f0ec"; g.fillRect(0, 0, 128, 128);
-      g.strokeStyle = "rgba(0,0,0,0.18)"; g.lineWidth = 2;
-      for (let y = 0; y < 128; y += 32) {
-        g.beginPath(); g.moveTo(0, y); g.lineTo(128, y); g.stroke();
-        const off = (y / 32) % 2 ? 32 : 0;
-        for (let x = off; x < 128; x += 64) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke(); }
-      }
-      for (let i = 0; i < 180; i++) {
-        g.fillStyle = "rgba(0,0,0,0.05)";
-        g.fillRect(Math.random() * 128, Math.random() * 128, 4, 3);
-      }
-    } else if (kind === "container") {
-      g.fillStyle = "#f8fafc"; g.fillRect(0, 0, 128, 128);
-      for (let x = 0; x < 128; x += 12) {
-        g.fillStyle = "rgba(0,0,0,0.2)"; g.fillRect(x, 0, 4, 128);
-        g.fillStyle = "rgba(255,255,255,0.14)"; g.fillRect(x + 4, 0, 3, 128);
-      }
-      g.strokeStyle = "rgba(0,0,0,0.28)"; g.lineWidth = 6; g.strokeRect(3, 3, 122, 122);
-    } else {
-      g.fillStyle = "#f5ebe0"; g.fillRect(0, 0, 128, 128);
-      g.strokeStyle = "rgba(0,0,0,0.28)"; g.lineWidth = 8; g.strokeRect(4, 4, 120, 120);
-      g.lineWidth = 4;
-      for (let y = 26; y < 110; y += 24) { g.beginPath(); g.moveTo(8, y); g.lineTo(120, y); g.stroke(); }
-      g.beginPath(); g.moveTo(8, 8); g.lineTo(120, 120); g.moveTo(120, 8); g.lineTo(8, 120); g.stroke();
-    }
-    const t = new T.CanvasTexture(c);
-    t.wrapS = t.wrapT = T.RepeatWrapping;
-    t.repeat.set(ru, rv);
-    texCache[key] = t;
-    return t;
+  // ==================== PROCEDURAL TEXTURES & MATERIAL CACHE ====================
+  function makeRng(seed) {
+    let s = seed >>> 0;
+    return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
   }
 
-  function box(w, h, d, color, x, y, z, parent = scene, tex = null) {
-    const mat = tex ? new T.MeshLambertMaterial({ color, map: tex }) : new T.MeshLambertMaterial({ color });
-    const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat);
+  function getCachedGeo(key, factory) {
+    if (!geoCache[key]) geoCache[key] = factory();
+    return geoCache[key];
+  }
+
+  function getTexPair(kind, ru = 1, rv = 1) {
+    const key = `${kind}_${ru}_${rv}`;
+    if (texCache[key]) return texCache[key];
+
+    const size = kind === "asphalt" ? 512 : 256;
+    const c = document.createElement("canvas");
+    c.width = c.height = size;
+    const g = c.getContext("2d");
+
+    const bc = document.createElement("canvas");
+    bc.width = bc.height = size;
+    const bg = bc.getContext("2d");
+    bg.fillStyle = "#808080";
+    bg.fillRect(0, 0, size, size);
+
+    const rnd = makeRng(kind.split("").reduce((a, ch) => a + ch.charCodeAt(0) * 31, 17));
+
+    if (kind === "ground") {
+      // Nền đất bụi + tấm bê tông cũ nứt nẻ + rêu sẫm
+      g.fillStyle = "#6c655c";
+      g.fillRect(0, 0, size, size);
+      // Hạt bụi & cát loang lổ
+      for (let i = 0; i < 12; i++) {
+        const x = rnd() * size, y = rnd() * size, r = 24 + rnd() * 54;
+        const grd = g.createRadialGradient(x, y, 2, x, y, r);
+        grd.addColorStop(0, i % 3 === 0 ? "rgba(62,74,56,0.22)" : "rgba(110,92,70,0.26)");
+        grd.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = grd;
+        g.fillRect(0, 0, size, size);
+      }
+      // Nhám bề mặt
+      for (let i = 0; i < 2600; i++) {
+        const x = rnd() * size, y = rnd() * size, s = 1 + rnd() * 3;
+        const light = rnd() > 0.5;
+        g.fillStyle = light ? "rgba(210,198,180,0.08)" : "rgba(35,30,25,0.12)";
+        g.fillRect(x, y, s, s);
+        bg.fillStyle = light ? "rgba(220,220,220,0.18)" : "rgba(40,40,40,0.2)";
+        bg.fillRect(x, y, s, s);
+      }
+      // Khe gạch bê tông
+      g.strokeStyle = "rgba(30,28,24,0.34)";
+      g.lineWidth = 2;
+      bg.strokeStyle = "#222";
+      bg.lineWidth = 3;
+      for (let i = 0; i < size; i += 64) {
+        g.beginPath(); g.moveTo(i, 0); g.lineTo(i, size); g.stroke();
+        g.beginPath(); g.moveTo(0, i); g.lineTo(size, i); g.stroke();
+        bg.beginPath(); bg.moveTo(i, 0); bg.lineTo(i, size); bg.stroke();
+        bg.beginPath(); bg.moveTo(0, i); bg.lineTo(size, i); bg.stroke();
+      }
+      // Vết nứt nhỏ
+      g.strokeStyle = "rgba(22,20,18,0.45)";
+      g.lineWidth = 1.2;
+      for (let i = 0; i < 8; i++) {
+        let x = rnd() * size, y = rnd() * size;
+        g.beginPath(); bg.beginPath();
+        g.moveTo(x, y); bg.moveTo(x, y);
+        for (let k = 0; k < 5; k++) {
+          x += (rnd() - 0.5) * 28; y += (rnd() - 0.5) * 28;
+          g.lineTo(x, y); bg.lineTo(x, y);
+        }
+        g.stroke(); bg.stroke();
+      }
+    } else if (kind === "asphalt") {
+      // Nhựa đường 512x512 nứt, bụi cát ven lề, vệt bánh xe mờ
+      g.fillStyle = "#323438";
+      g.fillRect(0, 0, size, size);
+      // Hạt sỏi nhựa đường
+      for (let i = 0; i < 9000; i++) {
+        const x = rnd() * size, y = rnd() * size, w = 1 + rnd() * 2.5;
+        const v = rnd();
+        g.fillStyle = v > 0.65 ? "rgba(145,140,132,0.12)" : v > 0.3 ? "rgba(20,22,25,0.18)" : "rgba(110,95,78,0.09)";
+        g.fillRect(x, y, w, w);
+        bg.fillStyle = v > 0.5 ? "rgba(215,215,215,0.22)" : "rgba(45,45,45,0.24)";
+        bg.fillRect(x, y, w, w);
+      }
+      // Loang bụi đất
+      for (let i = 0; i < 16; i++) {
+        const x = rnd() * size, y = rnd() * size, r = 35 + rnd() * 95;
+        const grd = g.createRadialGradient(x, y, 4, x, y, r);
+        grd.addColorStop(0, "rgba(120,104,82,0.18)");
+        grd.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = grd;
+        g.fillRect(0, 0, size, size);
+      }
+      // Vết nứt nhựa đường sâu
+      for (let i = 0; i < 12; i++) {
+        let x = rnd() * size, y = rnd() * size;
+        g.strokeStyle = "rgba(12,13,15,0.68)";
+        g.lineWidth = 1.6 + rnd() * 1.4;
+        bg.strokeStyle = "#111";
+        bg.lineWidth = 2.6;
+        g.beginPath(); bg.beginPath();
+        g.moveTo(x, y); bg.moveTo(x, y);
+        for (let k = 0; k < 7; k++) {
+          x += (rnd() - 0.5) * 58; y += (rnd() - 0.5) * 42;
+          g.lineTo(x, y); bg.lineTo(x, y);
+        }
+        g.stroke(); bg.stroke();
+      }
+    } else if (kind === "wall") {
+      // Bê tông xám loang vệt nước mưa, rêu dưới chân tường, mảng gạch vỡ lộ ra
+      g.fillStyle = "#c8c5be";
+      g.fillRect(0, 0, size, size);
+      // Tấm bê tông đúc
+      g.strokeStyle = "rgba(35,34,30,0.28)";
+      g.lineWidth = 2;
+      bg.strokeStyle = "#303030";
+      bg.lineWidth = 3;
+      for (let y = 0; y < size; y += 64) {
+        g.beginPath(); g.moveTo(0, y); g.lineTo(size, y); g.stroke();
+        bg.beginPath(); bg.moveTo(0, y); bg.lineTo(size, y); bg.stroke();
+        const off = (y / 64) % 2 ? 64 : 0;
+        for (let x = off; x < size; x += 128) {
+          g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 64); g.stroke();
+          bg.beginPath(); bg.moveTo(x, y); bg.lineTo(x, y + 64); bg.stroke();
+        }
+      }
+      // Mảng gạch vỡ lộ ra (góc dưới/giữa)
+      const px = 42, py = 104;
+      g.fillStyle = "#7a4435";
+      g.fillRect(px, py, 68, 44);
+      bg.fillStyle = "#525252";
+      bg.fillRect(px, py, 68, 44);
+      g.strokeStyle = "rgba(40,32,26,0.6)";
+      g.lineWidth = 2;
+      for (let by = py; by < py + 44; by += 11) {
+        g.beginPath(); g.moveTo(px, by); g.lineTo(px + 68, by); g.stroke();
+        const bo = ((by - py) / 11) % 2 ? 12 : 0;
+        for (let bx = px + bo; bx < px + 68; bx += 22) {
+          g.beginPath(); g.moveTo(bx, by); g.lineTo(bx, Math.min(py + 44, by + 11)); g.stroke();
+        }
+      }
+      // Viền vữa nứt quanh mảng gạch
+      g.strokeStyle = "rgba(40,38,34,0.65)";
+      g.lineWidth = 3;
+      g.strokeRect(px, py, 68, 44);
+
+      // Vệt nước mưa chảy dọc từ mép trên
+      for (let i = 0; i < 28; i++) {
+        const x = rnd() * size, h = 45 + rnd() * 145, w = 2 + rnd() * 7;
+        const grd = g.createLinearGradient(0, 0, 0, h);
+        grd.addColorStop(0, "rgba(42,46,44,0.34)");
+        grd.addColorStop(1, "rgba(42,46,44,0)");
+        g.fillStyle = grd;
+        g.fillRect(x, 0, w, h);
+      }
+      // Mảng rêu sẫm & ẩm chân tường
+      const moss = g.createLinearGradient(0, size * 0.62, 0, size);
+      moss.addColorStop(0, "rgba(45,62,40,0)");
+      moss.addColorStop(0.7, "rgba(45,62,40,0.42)");
+      moss.addColorStop(1, "rgba(32,45,28,0.68)");
+      g.fillStyle = moss;
+      g.fillRect(0, size * 0.62, size, size * 0.38);
+
+      // Độ sần bê tông
+      for (let i = 0; i < 1800; i++) {
+        const x = rnd() * size, y = rnd() * size, s = 1 + rnd() * 3;
+        g.fillStyle = rnd() > 0.5 ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.09)";
+        g.fillRect(x, y, s, s);
+        bg.fillStyle = rnd() > 0.5 ? "rgba(210,210,210,0.2)" : "rgba(50,50,50,0.2)";
+        bg.fillRect(x, y, s, s);
+      }
+    } else if (kind === "container") {
+      // Sóng tôn container + rỉ sét + vết xước kim loại
+      g.fillStyle = "#e2e6ea";
+      g.fillRect(0, 0, size, size);
+      for (let x = 0; x < size; x += 20) {
+        g.fillStyle = "rgba(0,0,0,0.28)";
+        g.fillRect(x, 0, 7, size);
+        g.fillStyle = "rgba(255,255,255,0.2)";
+        g.fillRect(x + 7, 0, 5, size);
+        bg.fillStyle = "#2b2b2b";
+        bg.fillRect(x, 0, 7, size);
+        bg.fillStyle = "#d4d4d4";
+        bg.fillRect(x + 7, 0, 9, size);
+      }
+      // Khung viền thép
+      g.strokeStyle = "rgba(20,22,25,0.45)";
+      g.lineWidth = 14;
+      g.strokeRect(7, 7, size - 14, size - 14);
+      // Mảng rỉ sét loang chân & góc
+      for (let i = 0; i < 18; i++) {
+        const x = rnd() * size, y = i < 10 ? size * (0.72 + rnd() * 0.28) : rnd() * size;
+        const r = 14 + rnd() * 34;
+        const grd = g.createRadialGradient(x, y, 2, x, y, r);
+        grd.addColorStop(0, "rgba(128,62,24,0.62)");
+        grd.addColorStop(1, "rgba(128,62,24,0)");
+        g.fillStyle = grd;
+        g.fillRect(0, 0, size, size);
+      }
+      // Vết xước sơn
+      g.strokeStyle = "rgba(225,230,235,0.32)";
+      g.lineWidth = 1;
+      for (let i = 0; i < 30; i++) {
+        const x = rnd() * size, y = rnd() * size;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 28, y + (rnd() - 0.5) * 14); g.stroke();
+      }
+    } else if (kind === "crate") {
+      // Vân gỗ + nẹp khung + đinh + vết xước
+      g.fillStyle = "#d4b08a";
+      g.fillRect(0, 0, size, size);
+      for (let y = 0; y < size; y += 3) {
+        g.fillStyle = rnd() > 0.5 ? "rgba(74,44,18,0.12)" : "rgba(255,232,200,0.08)";
+        g.fillRect(0, y, size, 2);
+        bg.fillStyle = rnd() > 0.5 ? "rgba(65,65,65,0.18)" : "rgba(195,195,195,0.15)";
+        bg.fillRect(0, y, size, 2);
+      }
+      g.strokeStyle = "rgba(42,24,10,0.52)";
+      g.lineWidth = 4;
+      bg.strokeStyle = "#242424"; bg.lineWidth = 5;
+      for (let y = 42; y < size - 20; y += 42) {
+        g.beginPath(); g.moveTo(14, y); g.lineTo(size - 14, y); g.stroke();
+        bg.beginPath(); bg.moveTo(14, y); bg.lineTo(size - 14, y); bg.stroke();
+      }
+      // Viền khung & thanh chéo
+      g.strokeStyle = "rgba(62,38,16,0.68)";
+      g.lineWidth = 18;
+      g.strokeRect(9, 9, size - 18, size - 18);
+      g.lineWidth = 10;
+      g.beginPath(); g.moveTo(14, 14); g.lineTo(size - 14, size - 14); g.stroke();
+      g.beginPath(); g.moveTo(size - 14, 14); g.lineTo(14, size - 14); g.stroke();
+      // Đinh góc
+      g.fillStyle = "#292524";
+      [[20, 20], [size - 20, 20], [20, size - 20], [size - 20, size - 20]].forEach(([nx, ny]) => {
+        g.beginPath(); g.arc(nx, ny, 3.5, 0, Math.PI * 2); g.fill();
+      });
+    } else if (kind === "car") {
+      // Kim loại xe bỏ hoang xước & rỉ sét
+      g.fillStyle = "#d1d5db";
+      g.fillRect(0, 0, size, size);
+      for (let i = 0; i < 16; i++) {
+        const x = rnd() * size, y = rnd() * size, r = 18 + rnd() * 44;
+        const grd = g.createRadialGradient(x, y, 2, x, y, r);
+        grd.addColorStop(0, i % 2 ? "rgba(110,54,28,0.45)" : "rgba(45,42,38,0.28)");
+        grd.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = grd;
+        g.fillRect(0, 0, size, size);
+      }
+      for (let i = 0; i < 40; i++) {
+        const x = rnd() * size, y = rnd() * size;
+        g.strokeStyle = "rgba(255,255,255,0.22)";
+        g.lineWidth = 1;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 32, y + (rnd() - 0.5) * 8); g.stroke();
+      }
+    } else if (kind === "gunMetal") {
+      // Kim loại xước cho súng
+      g.fillStyle = "#9aa0a6";
+      g.fillRect(0, 0, size, size);
+      for (let i = 0; i < 450; i++) {
+        const y = rnd() * size, x = rnd() * size, len = 18 + rnd() * 75;
+        g.fillStyle = rnd() > 0.5 ? "rgba(255,255,255,0.14)" : "rgba(15,18,22,0.22)";
+        g.fillRect(x, y, len, 1.2);
+        bg.fillStyle = rnd() > 0.5 ? "rgba(205,205,205,0.25)" : "rgba(65,65,65,0.25)";
+        bg.fillRect(x, y, len, 1.2);
+      }
+    } else if (kind === "gunWood") {
+      // Gỗ báng súng AK-47 sẫm ấm
+      g.fillStyle = "#8a522b";
+      g.fillRect(0, 0, size, size);
+      for (let y = 0; y < size; y += 2) {
+        g.fillStyle = Math.sin(y * 0.14) > 0 ? "rgba(42,20,8,0.18)" : "rgba(165,108,58,0.12)";
+        g.fillRect(0, y, size, 2);
+      }
+    }
+
+    const map = new T.CanvasTexture(c);
+    map.wrapS = map.wrapT = T.RepeatWrapping;
+    map.repeat.set(ru, rv);
+    map.colorSpace = T.SRGBColorSpace;
+    const bumpMap = new T.CanvasTexture(bc);
+    bumpMap.wrapS = bumpMap.wrapT = T.RepeatWrapping;
+    bumpMap.repeat.set(ru, rv);
+
+    const maxAniso = renderer ? Math.min(4, renderer.capabilities.getMaxAnisotropy?.() || 1) : 1;
+    map.anisotropy = maxAniso;
+    texCache[key] = { map, bumpMap };
+    return texCache[key];
+  }
+
+  function getStdMat(color, kind = null, ru = 1, rv = 1, extra = {}) {
+    const key = `${color}_${kind || "plain"}_${ru}_${rv}_${extra.r ?? ""}_${extra.m ?? ""}_${extra.em ?? ""}`;
+    if (matCache[key]) return matCache[key];
+    const defaults = {
+      ground:    { roughness: 0.94, metalness: 0.02, bumpScale: 0.045 },
+      asphalt:   { roughness: 0.90, metalness: 0.05, bumpScale: 0.04  },
+      wall:      { roughness: 0.89, metalness: 0.04, bumpScale: 0.055 },
+      container: { roughness: 0.50, metalness: 0.62, bumpScale: 0.06  },
+      crate:     { roughness: 0.88, metalness: 0.04, bumpScale: 0.045 },
+      car:       { roughness: 0.48, metalness: 0.58, bumpScale: 0.035 },
+      gunMetal:  { roughness: 0.36, metalness: 0.84, bumpScale: 0.018 },
+      gunWood:   { roughness: 0.78, metalness: 0.05, bumpScale: 0.02  },
+      plain:     { roughness: 0.86, metalness: 0.08, bumpScale: 0 },
+    }[kind || "plain"];
+
+    const params = {
+      color,
+      roughness: extra.r ?? defaults.roughness,
+      metalness: extra.m ?? defaults.metalness,
+    };
+    if (kind) {
+      const pair = getTexPair(kind, ru, rv);
+      params.map = pair.map;
+      params.bumpMap = pair.bumpMap;
+      params.bumpScale = defaults.bumpScale;
+    }
+    if (extra.em !== undefined) {
+      params.emissive = new T.Color(extra.em);
+      params.emissiveIntensity = extra.ei ?? 0.6;
+    }
+    const mat = new T.MeshStandardMaterial(params);
+    matCache[key] = mat;
+    return mat;
+  }
+
+  function createSkyDome() {
+    const c = document.createElement("canvas");
+    c.width = 512; c.height = 256;
+    const g = c.getContext("2d");
+    // Bầu trời xám vàng bụi hậu tận thế hòa vào fog
+    const grd = g.createLinearGradient(0, 0, 0, 256);
+    grd.addColorStop(0.0, "#3d4c59");
+    grd.addColorStop(0.32, "#636b73");
+    grd.addColorStop(0.55, "#8f8272");
+    grd.addColorStop(0.72, "#a88f73");
+    grd.addColorStop(1.0, "#5c5347");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 512, 256);
+
+    // Mây tro xám mờ
+    const rnd = makeRng(42);
+    for (let i = 0; i < 38; i++) {
+      const x = rnd() * 512, y = 25 + rnd() * 115, rx = 34 + rnd() * 68, ry = 8 + rnd() * 18;
+      const cg = g.createRadialGradient(x, y, 2, x, y, rx);
+      cg.addColorStop(0, i % 3 === 0 ? "rgba(218,188,148,0.16)" : "rgba(48,54,60,0.22)");
+      cg.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = cg;
+      g.save();
+      g.translate(x, y);
+      g.scale(1, ry / rx);
+      g.beginPath();
+      g.arc(0, 0, rx, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+    // Hào quang mặt trời thấp sau làn bụi
+    const sun = g.createRadialGradient(360, 128, 4, 360, 128, 76);
+    sun.addColorStop(0, "rgba(255,232,186,0.85)");
+    sun.addColorStop(0.25, "rgba(245,180,104,0.38)");
+    sun.addColorStop(1, "rgba(245,180,104,0)");
+    g.fillStyle = sun;
+    g.fillRect(0, 0, 512, 256);
+
+    const tex = new T.CanvasTexture(c);
+    tex.colorSpace = T.SRGBColorSpace;
+    texCache.sky = { map: tex };
+    const sky = new T.Mesh(
+      new T.SphereGeometry(210, 24, 14),
+      new T.MeshBasicMaterial({ map: tex, side: T.BackSide, fog: false, depthWrite: false })
+    );
+    scene.add(sky);
+  }
+
+  function createDustParticles() {
+    const N = isMobile ? 75 : 115; // dưới 150 hạt để mượt tuyệt đối
+    const geo = new T.BufferGeometry();
+    dustPositions = new Float32Array(N * 3);
+    dustSpeeds = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      dustPositions[i * 3]     = (Math.random() - 0.5) * 95;
+      dustPositions[i * 3 + 1] = 0.6 + Math.random() * 11;
+      dustPositions[i * 3 + 2] = (Math.random() - 0.5) * 95;
+      dustSpeeds[i] = 0.35 + Math.random() * 0.75;
+    }
+    geo.setAttribute("position", new T.BufferAttribute(dustPositions, 3));
+    const mat = new T.PointsMaterial({
+      color: 0xd9c6a9,
+      size: isMobile ? 0.19 : 0.16,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+    dustPoints = new T.Points(geo, mat);
+    scene.add(dustPoints);
+  }
+
+  function box(w, h, d, color, x, y, z, parent = scene, texKind = null, ru = 1, rv = 1, castShadow = false, receiveShadow = false) {
+    const m = new T.Mesh(
+      getCachedGeo(`box_${w}_${h}_${d}`, () => new T.BoxGeometry(w, h, d)),
+      getStdMat(color, texKind, ru, rv)
+    );
+    m.position.set(x, y, z);
+    m.castShadow = castShadow;
+    m.receiveShadow = receiveShadow;
+    parent.add(m);
+    return m;
+  }
+
+  // Thêm chi tiết kể chuyện môi trường (props không cản trở di chuyển)
+  function buildEnvironmentProps() {
+    const rnd = makeRng(2026);
+    const rubbleMat = getStdMat(0x6d6a64, "wall", 1, 1, { r: 0.94 });
+    const weedMat = getStdMat(0x3f4f32, null, 1, 1, { r: 0.95, m: 0.0 });
+    const rustMat = getStdMat(0x5c422c, "car", 1, 1, { r: 0.62, m: 0.55 });
+    const hazardMat = getStdMat(0xd99b26, null, 1, 1, { r: 0.58, m: 0.25 });
+    const poleMat = getStdMat(0x383d42, "gunMetal", 1, 1, { r: 0.45, m: 0.72 });
+
+    const rubbleGeo = getCachedGeo("rubble", () => new T.DodecahedronGeometry(0.28, 0));
+    const barrelGeo = getCachedGeo("barrel", () => new T.CylinderGeometry(0.36, 0.36, 1.05, 10));
+    const weedGeo = getCachedGeo("weed", () => new T.ConeGeometry(0.32, 0.58, 5));
+    const signPoleGeo = getCachedGeo("spole", () => new T.CylinderGeometry(0.05, 0.06, 2.3, 6));
+    const signBoardGeo = getCachedGeo("sboard", () => new T.BoxGeometry(0.75, 0.55, 0.06));
+    const wireGeo = getCachedGeo("wire", () => new T.BoxGeometry(10, 0.05, 0.05));
+
+    // Gạch vụn & cỏ dại sát chân tường (visual only)
+    const propSpots = [
+      [-11, -13.2], [11, 13.2], [-13.2, 11], [13.2, -11],
+      [-21, -26], [-34.5, -7.2], [21, -22], [21, -34],
+      [-19, 28], [20, 25], [34.5, 8.2], [-41, -24],
+      [41, -24], [-41, 24], [41, 24], [0, -23.5], [0, 23.5],
+      [-23.5, 0], [23.5, 0], [-42, 0], [42, 0], [0, -43.5], [0, 43.5],
+    ];
+    propSpots.forEach(([sx, sz], idx) => {
+      // Cụm gạch vụn
+      for (let i = 0; i < 3; i++) {
+        const rb = new T.Mesh(rubbleGeo, rubbleMat);
+        rb.position.set(sx + (rnd() - 0.5) * 1.6, 0.14, sz + (rnd() - 0.5) * 1.6);
+        rb.scale.set(0.7 + rnd() * 0.9, 0.45 + rnd() * 0.5, 0.7 + rnd() * 0.8);
+        rb.rotation.set(rnd(), rnd(), rnd());
+        rb.receiveShadow = true;
+        scene.add(rb);
+      }
+      // Bụi cỏ dại / rêu khô
+      if (idx % 2 === 0) {
+        const wd = new T.Mesh(weedGeo, weedMat);
+        wd.position.set(sx + (rnd() - 0.5) * 1.2, 0.25, sz + (rnd() - 0.5) * 1.2);
+        wd.rotation.set((rnd() - 0.5) * 0.3, rnd() * 6, (rnd() - 0.5) * 0.3);
+        wd.scale.set(0.8 + rnd() * 0.6, 0.7 + rnd() * 0.5, 0.8 + rnd() * 0.6);
+        scene.add(wd);
+      }
+    });
+
+    // Thùng phuy rỉ sét trang trí góc container
+    [[-22.2, -23.4], [-31.8, -8.2], [31.6, 8.2], [20.2, 30.8], [-19.2, 25.4], [-43.6, -5.2], [43.6, 5.2]].forEach(([bx, bz]) => {
+      const bar = new T.Mesh(barrelGeo, rustMat);
+      bar.position.set(bx, 0.525, bz);
+      bar.castShadow = !isMobile;
+      bar.receiveShadow = true;
+      scene.add(bar);
+    });
+
+    // Biển báo nghiêng ven ngã tư
+    [[-7.8, -8.2, 0.4], [7.9, 8.4, -2.8], [-6.6, 30, 1.5], [6.6, -30, -1.5]].forEach(([sx, sz, ry]) => {
+      const g = new T.Group();
+      const pole = new T.Mesh(signPoleGeo, poleMat);
+      pole.position.y = 1.15;
+      const board = new T.Mesh(signBoardGeo, hazardMat);
+      board.position.y = 2.15;
+      board.rotation.z = 0.22; // nghiêng nhẹ hậu tận thế
+      g.add(pole, board);
+      g.position.set(sx, 0, sz);
+      g.rotation.y = ry;
+      g.rotation.z = (rnd() - 0.5) * 0.14;
+      scene.add(g);
+    });
+
+    // Hàng rào kẽm gai dọc đỉnh tường bao quanh
+    for (let i = -50; i <= 50; i += 10) {
+      [[-HALF, 1], [HALF, 1]].forEach(([wz]) => {
+        const w1 = new T.Mesh(wireGeo, poleMat);
+        w1.position.set(i, 7.6, wz);
+        const w2 = new T.Mesh(wireGeo, poleMat);
+        w2.position.set(i, 8.0, wz);
+        scene.add(w1, w2);
+      });
+      [[-HALF, 1], [HALF, 1]].forEach(([wx]) => {
+        const w1 = new T.Mesh(wireGeo, poleMat);
+        w1.position.set(wx, 7.6, i);
+        w1.rotation.y = Math.PI / 2;
+        const w2 = new T.Mesh(wireGeo, poleMat);
+        w2.position.set(wx, 8.0, i);
+        w2.rotation.y = Math.PI / 2;
+        scene.add(w1, w2);
+      });
+    }
+  }
+
+  // ==================== VIEWMODEL SÚNG KIM LOẠI XƯỚC ====================
+  function gunPart(w, h, d, mat, x, y, z, parent) {
+    const m = new T.Mesh(getCachedGeo(`gbox_${w}_${h}_${d}`, () => new T.BoxGeometry(w, h, d)), mat);
     m.position.set(x, y, z);
     parent.add(m);
     return m;
@@ -515,66 +972,86 @@ export function mountFps(container, ctx) {
   function buildWeaponMesh(id) {
     if (gunModels[id]) return gunModels[id];
     const g = new T.Group();
-    const s = GUNS[id], col = s.color;
-    const metal = 0x1e293b, dark = 0x0f172a, wood = 0x7c2d12;
+    const s = GUNS[id];
+    const bodyMat = getStdMat(s.color, "gunMetal", 1, 1, { r: 0.36, m: 0.84 });
+    const darkMetal = getStdMat(0x232830, "gunMetal", 1, 1, { r: 0.34, m: 0.86 });
+    const gripMat = getStdMat(0x1f242b, null, 1, 1, { r: 0.88, m: 0.1 });
+    const woodMat = getStdMat(0x8c5228, "gunWood", 1, 1, { r: 0.78, m: 0.05 });
+    const railMat = getStdMat(0x4b5563, "gunMetal", 1, 1, { r: 0.32, m: 0.88 });
+    const lensMat = getStdMat(0x38bdf8, null, 1, 1, { r: 0.1, m: 0.2, em: 0x0ea5e9, ei: 0.9 });
+    const sightMat = getStdMat(0xfacc15, null, 1, 1, { r: 0.3, m: 0.1, em: 0xf59e0b, ei: 0.85 });
     let muzzleZ = -0.46;
 
     if (id === "glock") {
-      box(0.06, 0.08, 0.34, col, 0, 0.03, -0.05, g);          // Slide
-      box(0.052, 0.05, 0.28, dark, 0, -0.02, -0.03, g);       // Frame
-      box(0.048, 0.14, 0.075, dark, 0, -0.1, 0.07, g).rotation.x = 0.22; // Grip
-      box(0.015, 0.015, 0.02, 0xfacc15, 0, 0.076, -0.2, g);   // Front sight
-      muzzleZ = -0.24;
+      gunPart(0.062, 0.078, 0.35, bodyMat, 0, 0.032, -0.05, g);     // Slide
+      gunPart(0.054, 0.048, 0.29, gripMat, 0, -0.02, -0.03, g);     // Polymer frame
+      gunPart(0.048, 0.145, 0.076, gripMat, 0, -0.1, 0.07, g).rotation.x = 0.22;
+      gunPart(0.026, 0.026, 0.06, darkMetal, 0, 0.026, -0.24, g);   // Barrel tip
+      gunPart(0.014, 0.014, 0.018, sightMat, 0, 0.078, -0.2, g);    // Front sight
+      gunPart(0.034, 0.014, 0.016, darkMetal, 0, 0.076, 0.1, g);    // Rear sight
+      muzzleZ = -0.27;
     } else if (id === "mp5") {
-      box(0.07, 0.1, 0.42, col, 0, 0.02, -0.06, g);           // Receiver
-      box(0.035, 0.035, 0.18, dark, 0, 0.025, -0.34, g);      // Barrel
-      box(0.045, 0.16, 0.06, dark, 0, -0.09, -0.14, g).rotation.x = -0.18; // Mag
-      box(0.05, 0.13, 0.07, dark, 0, -0.08, 0.1, g).rotation.x = 0.22;     // Grip
-      box(0.04, 0.06, 0.18, metal, 0, 0.02, 0.22, g);         // Stock
-      muzzleZ = -0.45;
+      gunPart(0.072, 0.10, 0.43, bodyMat, 0, 0.02, -0.06, g);
+      gunPart(0.05, 0.014, 0.22, railMat, 0, 0.076, -0.04, g);      // Top rail
+      gunPart(0.034, 0.034, 0.19, darkMetal, 0, 0.025, -0.35, g);
+      gunPart(0.042, 0.042, 0.06, railMat, 0, 0.025, -0.42, g);     // Suppressor tip
+      gunPart(0.045, 0.165, 0.06, darkMetal, 0, -0.095, -0.14, g).rotation.x = -0.18;
+      gunPart(0.05, 0.13, 0.072, gripMat, 0, -0.08, 0.1, g).rotation.x = 0.22;
+      gunPart(0.042, 0.062, 0.20, gripMat, 0, 0.02, 0.22, g);
+      gunPart(0.016, 0.02, 0.018, sightMat, 0, 0.085, -0.23, g);
+      muzzleZ = -0.47;
     } else if (id === "spas12") {
-      box(0.08, 0.1, 0.44, col, 0, 0.02, -0.04, g);           // Receiver
-      box(0.035, 0.035, 0.36, dark, 0, 0.04, -0.36, g);       // Barrel
-      box(0.032, 0.032, 0.32, metal, 0, 0.0, -0.34, g);       // Tube
-      box(0.068, 0.06, 0.18, dark, 0, -0.01, -0.26, g);       // Pump
-      box(0.055, 0.13, 0.08, dark, 0, -0.08, 0.12, g).rotation.x = 0.28;   // Grip
-      muzzleZ = -0.56;
+      gunPart(0.082, 0.102, 0.45, bodyMat, 0, 0.02, -0.04, g);
+      gunPart(0.036, 0.036, 0.37, darkMetal, 0, 0.042, -0.37, g);
+      gunPart(0.032, 0.032, 0.33, railMat, 0, 0.0, -0.34, g);
+      gunPart(0.072, 0.062, 0.19, gripMat, 0, -0.01, -0.26, g);     // Pump grip
+      gunPart(0.056, 0.135, 0.08, gripMat, 0, -0.08, 0.12, g).rotation.x = 0.28;
+      gunPart(0.06, 0.085, 0.16, darkMetal, 0, 0.01, 0.24, g);
+      gunPart(0.016, 0.016, 0.02, sightMat, 0, 0.072, -0.52, g);
+      muzzleZ = -0.57;
     } else if (id === "ak47") {
-      box(0.075, 0.1, 0.44, metal, 0, 0.02, -0.04, g);        // Receiver
-      box(0.07, 0.08, 0.26, wood, 0, 0.01, -0.32, g);         // Handguard
-      box(0.03, 0.03, 0.28, dark, 0, 0.02, -0.54, g);         // Barrel
-      box(0.045, 0.19, 0.075, 0x9a3412, 0, -0.1, -0.12, g).rotation.x = -0.25; // Curved mag
-      box(0.05, 0.13, 0.07, wood, 0, -0.08, 0.13, g).rotation.x = 0.22;    // Grip
-      box(0.055, 0.1, 0.24, wood, 0, -0.01, 0.28, g);         // Stock
-      muzzleZ = -0.7;
+      gunPart(0.076, 0.102, 0.44, darkMetal, 0, 0.02, -0.04, g);
+      gunPart(0.066, 0.024, 0.38, railMat, 0, 0.072, -0.03, g);     // Dust cover
+      gunPart(0.07, 0.082, 0.27, woodMat, 0, 0.01, -0.32, g);       // Wood handguard
+      gunPart(0.03, 0.03, 0.29, darkMetal, 0, 0.02, -0.55, g);      // Barrel
+      gunPart(0.024, 0.024, 0.18, railMat, 0, 0.052, -0.45, g);     // Gas tube
+      gunPart(0.044, 0.044, 0.06, darkMetal, 0, 0.02, -0.69, g);    // Muzzle brake
+      gunPart(0.045, 0.20, 0.078, woodMat, 0, -0.105, -0.12, g).rotation.x = -0.26;
+      gunPart(0.05, 0.132, 0.072, woodMat, 0, -0.08, 0.13, g).rotation.x = 0.22;
+      gunPart(0.056, 0.102, 0.25, woodMat, 0, -0.01, 0.28, g);
+      muzzleZ = -0.73;
     } else if (id === "m4a1" || id === "scarh") {
-      const accent = id === "scarh" ? 0xb45309 : col;
-      box(0.078, 0.105, 0.46, accent, 0, 0.02, -0.04, g);     // Body
-      box(0.065, 0.078, 0.26, dark, 0, 0.018, -0.34, g);      // Rail
-      box(0.028, 0.028, 0.24, dark, 0, 0.02, -0.54, g);       // Barrel
-      box(0.048, 0.16, 0.075, metal, 0, -0.09, -0.1, g).rotation.x = -0.08; // Mag
-      box(0.05, 0.13, 0.07, dark, 0, -0.08, 0.13, g).rotation.x = 0.2;     // Grip
-      box(0.055, 0.095, 0.22, accent, 0, 0.01, 0.28, g);      // Stock
-      box(0.058, 0.058, 0.22, dark, 0, 0.105, -0.02, g);      // x2 Scope
-      box(0.048, 0.048, 0.01, 0x38bdf8, 0, 0.105, -0.132, g); // Lens
-      muzzleZ = -0.68;
+      gunPart(0.078, 0.108, 0.46, bodyMat, 0, 0.02, -0.04, g);
+      gunPart(0.054, 0.018, 0.44, railMat, 0, 0.078, -0.12, g);     // Picatinny rail
+      gunPart(0.066, 0.08, 0.27, darkMetal, 0, 0.018, -0.34, g);
+      gunPart(0.028, 0.028, 0.24, darkMetal, 0, 0.02, -0.55, g);
+      gunPart(0.042, 0.042, 0.065, railMat, 0, 0.02, -0.67, g);     // Flash hider
+      gunPart(0.048, 0.165, 0.076, darkMetal, 0, -0.092, -0.1, g).rotation.x = -0.08;
+      gunPart(0.036, 0.085, 0.04, gripMat, 0, -0.06, -0.29, g);     // Foregrip
+      gunPart(0.05, 0.132, 0.072, gripMat, 0, -0.08, 0.13, g).rotation.x = 0.2;
+      gunPart(0.056, 0.096, 0.22, bodyMat, 0, 0.01, 0.28, g);
+      gunPart(0.058, 0.058, 0.23, darkMetal, 0, 0.112, -0.02, g);   // Scope x2
+      gunPart(0.046, 0.046, 0.012, lensMat, 0, 0.112, -0.138, g);
+      muzzleZ = -0.71;
     } else if (id === "m249") {
-      box(0.11, 0.12, 0.48, col, 0, 0.02, -0.06, g);          // Heavy body
-      box(0.04, 0.04, 0.34, dark, 0, 0.03, -0.44, g);         // Barrel
-      box(0.12, 0.14, 0.13, 0x4d7c0f, 0, -0.09, -0.12, g);    // Ammo box
-      box(0.06, 0.13, 0.08, dark, 0, -0.08, 0.14, g).rotation.x = 0.2;
-      box(0.07, 0.1, 0.24, metal, 0, 0.0, 0.28, g);
-      muzzleZ = -0.63;
+      gunPart(0.112, 0.122, 0.48, bodyMat, 0, 0.02, -0.06, g);
+      gunPart(0.062, 0.02, 0.34, railMat, 0, 0.086, -0.05, g);
+      gunPart(0.04, 0.04, 0.35, darkMetal, 0, 0.03, -0.45, g);
+      gunPart(0.055, 0.055, 0.07, railMat, 0, 0.03, -0.62, g);
+      gunPart(0.122, 0.145, 0.135, getStdMat(0x4d5f32, null, 1, 1, { r: 0.76, m: 0.25 }), 0, -0.092, -0.12, g);
+      gunPart(0.06, 0.135, 0.082, gripMat, 0, -0.08, 0.14, g).rotation.x = 0.2;
+      gunPart(0.072, 0.1, 0.24, gripMat, 0, 0.0, 0.28, g);
+      muzzleZ = -0.66;
     } else {
       // AWM sniper
-      box(0.082, 0.098, 0.56, col, 0, 0.01, -0.02, g);        // Olive chassis
-      box(0.032, 0.032, 0.56, dark, 0, 0.035, -0.52, g);      // Long barrel
-      box(0.05, 0.05, 0.09, metal, 0, 0.035, -0.8, g);        // Muzzle brake
-      box(0.07, 0.07, 0.34, dark, 0, 0.115, -0.06, g);        // x8 Scope
-      box(0.056, 0.056, 0.01, 0x38bdf8, 0, 0.115, -0.232, g); // Lens
-      box(0.052, 0.11, 0.08, dark, 0, -0.08, 0.14, g).rotation.x = 0.15;
-      box(0.065, 0.09, 0.24, col, 0, -0.005, 0.34, g);        // Stock
-      muzzleZ = -0.86;
+      gunPart(0.084, 0.10, 0.56, bodyMat, 0, 0.01, -0.02, g);
+      gunPart(0.032, 0.032, 0.56, darkMetal, 0, 0.036, -0.52, g);
+      gunPart(0.052, 0.052, 0.1, railMat, 0, 0.036, -0.81, g);      // Heavy brake
+      gunPart(0.074, 0.074, 0.36, darkMetal, 0, 0.12, -0.06, g);    // Scope x8
+      gunPart(0.058, 0.058, 0.012, lensMat, 0, 0.12, -0.245, g);
+      gunPart(0.052, 0.115, 0.082, gripMat, 0, -0.08, 0.14, g).rotation.x = 0.15;
+      gunPart(0.066, 0.092, 0.24, bodyMat, 0, -0.005, 0.34, g);
+      muzzleZ = -0.88;
     }
 
     g.userData.muzzleZ = muzzleZ;
@@ -590,7 +1067,7 @@ export function mountFps(container, ctx) {
     if (!w || !GUNS[w.id]) { gunPivot.visible = false; return; }
     const m = buildWeaponMesh(w.id);
     gunPivot.add(m);
-    muzzleFlash.position.set(0, 0.025, m.userData.muzzleZ);
+    muzzleFlash.position.set(0, 0.028, m.userData.muzzleZ);
     muzzleLight.position.set(0, 0.04, m.userData.muzzleZ - 0.1);
     gunPivot.add(muzzleFlash, muzzleLight);
     gunPivot.visible = !scoped;
@@ -616,8 +1093,13 @@ export function mountFps(container, ctx) {
       menu.innerHTML = `<div class="fps-menu-card"><h2>Lỗi đồ họa WebGL</h2><div class="fps-err">Trình duyệt hoặc thiết bị chưa bật WebGL để chạy game 3D.</div></div>`;
       return false;
     }
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isMobile ? 1.2 : 1.5));
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isMobile ? 1.5 : 2));
     renderer.autoClear = false;
+    renderer.outputColorSpace = T.SRGBColorSpace;
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.domElement.className = "fps-gl";
     renderer.domElement.addEventListener("webglcontextlost", (e) => {
       e.preventDefault();
@@ -627,99 +1109,169 @@ export function mountFps(container, ctx) {
     });
     wrap.prepend(renderer.domElement);
 
-    // Scene thế giới
+    // Scene thế giới + bầu trời gradient + sương mù FogExp2 đồng bộ chân trời
     scene = new T.Scene();
-    scene.background = new T.Color(0xdcb087);
-    scene.fog = new T.FogExp2(0xdcb087, 0.0072);
+    const fogColor = 0x8f8070;
+    scene.background = new T.Color(fogColor);
+    scene.fog = new T.FogExp2(fogColor, 0.0085);
     camera = new T.PerspectiveCamera(75, 1, 0.1, 280);
     camera.rotation.order = "YXZ";
-    scene.add(camera, new T.HemisphereLight(0xfff7ed, 0x57534e, 1.8));
-    const sun = new T.DirectionalLight(0xffdfb0, 1.3);
-    sun.position.set(42, 58, 28);
+    scene.add(camera);
+
+    createSkyDome();
+
+    // Hệ thống ánh sáng: HemisphereLight + DirectionalLight có bóng + Fill light nhẹ
+    scene.add(new T.HemisphereLight(0x8fa1ad, 0x4a3d33, 1.45));
+    const sun = new T.DirectionalLight(0xffcfa0, 1.75);
+    sun.position.set(46, 56, 30);
+    sun.castShadow = true;
+    const sMap = isMobile ? 512 : 1024;
+    sun.shadow.mapSize.set(sMap, sMap);
+    sun.shadow.camera.near = 10;
+    sun.shadow.camera.far = 180;
+    sun.shadow.camera.left = -68;
+    sun.shadow.camera.right = 68;
+    sun.shadow.camera.top = 68;
+    sun.shadow.camera.bottom = -68;
+    sun.shadow.bias = -0.0005;
+    sun.shadow.normalBias = 0.03;
     scene.add(sun);
 
-    // Scene riêng cho súng (ngăn chặn hoàn toàn lỗi súng xuyên tường!)
+    const rim = new T.DirectionalLight(0x6b8299, 0.45);
+    rim.position.set(-40, 28, -32);
+    scene.add(rim);
+
+    // Scene riêng cho súng (chống xuyên tường, có kim loại phản sáng đẹp)
     gunScene = new T.Scene();
     gunCamera = new T.PerspectiveCamera(62, 1, 0.02, 10);
-    gunScene.add(new T.HemisphereLight(0xffffff, 0x64748b, 1.9));
-    const gSun = new T.DirectionalLight(0xfff1d6, 1.4);
-    gSun.position.set(2, 4, 2);
-    gunScene.add(gSun);
+    gunScene.add(new T.HemisphereLight(0xdce6f2, 0x5c4b3b, 1.6));
+    const gSun = new T.DirectionalLight(0xffdfbe, 1.8);
+    gSun.position.set(2.5, 4, 2.5);
+    const gRim = new T.DirectionalLight(0x7dd3fc, 0.65);
+    gRim.position.set(-2, 1.5, -2);
+    gunScene.add(gSun, gRim);
     gunPivot = new T.Group();
     gunPivot.position.set(0.24, -0.21, -0.44);
     gunScene.add(gunPivot);
 
-    muzzleFlash = new T.Mesh(
-      new T.OctahedronGeometry(0.11, 0),
-      new T.MeshBasicMaterial({ color: 0xfef08a })
-    );
+    // Chớp lửa nòng súng đa cánh rực hơn
+    muzzleFlash = new T.Group();
+    const mfMat = new T.MeshBasicMaterial({ color: 0xffd257, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+    const mfCore = new T.Mesh(new T.OctahedronGeometry(0.085, 0), mfMat);
+    const mfP1 = new T.Mesh(new T.PlaneGeometry(0.32, 0.09), mfMat);
+    const mfP2 = new T.Mesh(new T.PlaneGeometry(0.09, 0.32), mfMat);
+    muzzleFlash.add(mfCore, mfP1, mfP2);
     muzzleFlash.visible = false;
-    muzzleLight = new T.PointLight(0xfde047, 0, 2.5);
+    muzzleLight = new T.PointLight(0xffa733, 0, 4.2);
 
-    // Mặt đất 120x120 & đường phố (đã sửa lỗi thiếu tham số màu & chống Z-fighting!)
-    box(124, 1, 124, 0xffffff, 0, -0.5, 0, scene, getTex("ground", 16, 16));
-    box(120, 0.05, 10.6, 0x3f3f46, 0, 0.005, 0);        // Đường ngang
-    box(10.6, 0.05, 120, 0x3f3f46, 0, 0.01, 0);         // Đường dọc (sửa lỗi thiếu màu!)
-    box(11.4, 0.06, 11.4, 0x4b5563, 0, 0.018, 0);       // Giao lộ trung tâm sạch sẽ
+    // Mặt đất 124x124 & đường nhựa 512x512 có bumpMap & bóng đổ
+    box(124, 1, 124, 0xffffff, 0, -0.5, 0, scene, "ground", 16, 16, false, true);
+    box(120, 0.05, 10.6, 0x8f9296, 0, 0.005, 0, scene, "asphalt", 10, 1, false, true);
+    box(10.6, 0.05, 120, 0x8f9296, 0, 0.01, 0, scene, "asphalt", 1, 10, false, true);
+    box(11.4, 0.06, 11.4, 0x7e8185, 0, 0.018, 0, scene, "asphalt", 1, 1, false, true);
 
-    // Vạch kẻ đường & vạch qua đường
+    // Vạch kẻ đường mờ hậu tận thế
+    const lineMat = getStdMat(0xc8c0ae, null, 1, 1, { r: 0.92, m: 0.0 });
+    const dashX = getCachedGeo("dashX", () => new T.BoxGeometry(3.4, 0.07, 0.32));
+    const dashZ = getCachedGeo("dashZ", () => new T.BoxGeometry(0.32, 0.07, 3.4));
     for (let i = -52; i <= 52; i += 8) {
       if (Math.abs(i) < 8) continue;
-      box(3.5, 0.07, 0.35, 0xe5e7eb, i, 0.012, 0);
-      box(0.35, 0.07, 3.5, 0xe5e7eb, 0, 0.017, i);
+      const dx = new T.Mesh(dashX, lineMat); dx.position.set(i, 0.012, 0); scene.add(dx);
+      const dz = new T.Mesh(dashZ, lineMat); dz.position.set(0, 0.017, i); scene.add(dz);
     }
+    const cwX = getCachedGeo("cwX", () => new T.BoxGeometry(2.1, 0.072, 0.55));
+    const cwZ = getCachedGeo("cwZ", () => new T.BoxGeometry(0.55, 0.072, 2.1));
     for (let i = -4; i <= 4; i += 2) {
-      box(2.2, 0.072, 0.6, 0xf8fafc, -7.2, 0.018, i);
-      box(2.2, 0.072, 0.6, 0xf8fafc, 7.2, 0.018, i);
-      box(0.6, 0.072, 2.2, 0xf8fafc, i, 0.018, -7.2);
-      box(0.6, 0.072, 2.2, 0xf8fafc, i, 0.018, 7.2);
+      [[-7.2, i], [7.2, i]].forEach(([x, z]) => {
+        const m = new T.Mesh(cwX, lineMat); m.position.set(x, 0.018, z); scene.add(m);
+      });
+      [[i, -7.2], [i, 7.2]].forEach(([x, z]) => {
+        const m = new T.Mesh(cwZ, lineMat); m.position.set(x, 0.018, z); scene.add(m);
+      });
     }
 
-    // Đèn đường trang trí
-    [[-6.2, -24], [6.2, -24], [-6.2, 24], [6.2, 24], [-24, -6.2], [24, -6.2], [-24, 6.2], [24, 6.2]].forEach(([x, z]) => {
-      box(0.24, 6.2, 0.24, 0x1e293b, x, 3.1, z);
-      box(0.75, 0.2, 0.75, 0xfef08a, x, 6.2, z);
+    // Đèn đường hỏng (bóng vàng cam phát sáng nhẹ + PointLight cho 2 trụ trung tâm)
+    const poleMat = getStdMat(0x2d3238, "gunMetal", 1, 1, { r: 0.45, m: 0.72 });
+    const poleGeo = getCachedGeo("lampPole", () => new T.BoxGeometry(0.24, 6.2, 0.24));
+    const armGeo = getCachedGeo("lampArm", () => new T.BoxGeometry(0.95, 0.16, 0.22));
+    const bulbGeo = getCachedGeo("lampBulb", () => new T.BoxGeometry(0.58, 0.14, 0.42));
+    [[-6.2, -24], [6.2, -24], [-6.2, 24], [6.2, 24], [-24, -6.2], [24, -6.2], [-24, 6.2], [24, 6.2]].forEach(([x, z], i) => {
+      const pole = new T.Mesh(poleGeo, poleMat);
+      pole.position.set(x, 3.1, z);
+      pole.castShadow = !isMobile;
+      scene.add(pole);
+      const arm = new T.Mesh(armGeo, poleMat);
+      arm.position.set(x + (x < 0 ? 0.35 : -0.35), 6.18, z);
+      scene.add(arm);
+      const bulbMat = new T.MeshStandardMaterial({ color: 0xfde68a, emissive: 0xf59e0b, emissiveIntensity: 1.4, roughness: 0.3 });
+      const bulb = new T.Mesh(bulbGeo, bulbMat);
+      bulb.position.set(x + (x < 0 ? 0.6 : -0.6), 6.08, z);
+      scene.add(bulb);
+      lampBulbs.push({ mat: bulbMat, phase: i * 1.9, flicker: i % 3 === 1 });
+      if (!isMobile && (i === 0 || i === 3)) {
+        const pl = new T.PointLight(0xffb454, 0.8, 18);
+        pl.position.set(x, 5.8, z);
+        scene.add(pl);
+      }
     });
 
-    // Tường, container, thùng gỗ, xe bỏ hoang (texture đúng tỉ lệ!)
+    // Tường, container, thùng gỗ, xe bỏ hoang (texture + bumpMap + bóng đổ)
     WALLS.forEach(([x, z, w, d, h, c, kind]) => {
       if (kind === "car") {
         const g = new T.Group();
-        const body = box(w, 0.9, d, c, 0, 0.55, 0, g);
-        const cabin = box(w * 0.84, 0.7, d * 0.5, 0x1e293b, 0, 1.32, -0.15, g);
-        box(0.32, 0.55, 0.82, 0x09090b, -w / 2 + 0.04, 0.28, -d / 3, g);
-        box(0.32, 0.55, 0.82, 0x09090b, w / 2 - 0.04, 0.28, -d / 3, g);
-        box(0.32, 0.55, 0.82, 0x09090b, -w / 2 + 0.04, 0.28, d / 3, g);
-        box(0.32, 0.55, 0.82, 0x09090b, w / 2 - 0.04, 0.28, d / 3, g);
+        const body = box(w, 0.9, d, c, 0, 0.55, 0, g, "car", 1, 1, true, true);
+        const cabin = box(w * 0.84, 0.7, d * 0.5, 0x262f38, 0, 1.32, -0.15, g, "car", 1, 1, true, true);
+        box(w * 0.76, 0.42, d * 0.52, 0x16202a, 0, 1.32, -0.15, g, null, 1, 1, false, false); // Kính vỡ sẫm
+        const wheelGeo = getCachedGeo("wheel", () => new T.BoxGeometry(0.32, 0.55, 0.82));
+        const wheelMat = getStdMat(0x18191b, null, 1, 1, { r: 0.95, m: 0.05 });
+        [[-w / 2 + 0.04, -d / 3], [w / 2 - 0.04, -d / 3], [-w / 2 + 0.04, d / 3], [w / 2 - 0.04, d / 3]].forEach(([wx, wz]) => {
+          const wh = new T.Mesh(wheelGeo, wheelMat);
+          wh.position.set(wx, 0.28, wz);
+          g.add(wh);
+        });
         g.position.set(x, 0, z);
         scene.add(g);
         wallMeshes.push(body, cabin);
       } else {
         const ru = Math.max(1, Math.round(Math.max(w, d) / (kind === "crate" ? 2.4 : 4.2)));
         const rv = Math.max(1, Math.round(h / (kind === "crate" ? 2.4 : 3.6)));
-        wallMeshes.push(box(w, h, d, c, x, h / 2, z, scene, getTex(kind, ru, rv)));
+        wallMeshes.push(box(w, h, d, c, x, h / 2, z, scene, kind, ru, rv, true, true));
       }
     });
 
-    // Rương trang bị
+    buildEnvironmentProps();
+    createDustParticles();
+
+    // Rương trang bị có điểm nhấn vàng cam hổ phách & xanh cyan phát sáng nhẹ
     CHESTS.forEach((c, i) => {
       const g = new T.Group();
       const isGold = i === CHESTS.length - 1;
-      box(1.45, 0.9, 1.05, c.color, 0, 0.45, 0, g, getTex("crate", 1, 1));
-      box(1.52, 0.14, 1.12, 0x1e293b, 0, 0.93, 0, g);
+      box(1.45, 0.9, 1.05, c.color, 0, 0.45, 0, g, "crate", 1, 1, true, true);
+      box(1.52, 0.14, 1.12, 0x272c33, 0, 0.93, 0, g, "gunMetal", 1, 1, false, false);
+      const strip = new T.Mesh(
+        getCachedGeo("cStrip", () => new T.BoxGeometry(1.54, 0.07, 1.14)),
+        getStdMat(c.accent, null, 1, 1, { r: 0.25, m: 0.2, em: c.accent, ei: isGold ? 1.5 : 1.0 })
+      );
+      strip.position.y = 0.68;
+      g.add(strip);
+
       const ring = new T.Mesh(
-        new T.RingGeometry(0.95, 1.15, 24),
-        new T.MeshBasicMaterial({ color: c.color, transparent: true, opacity: 0.55, side: T.DoubleSide })
+        getCachedGeo("cRing", () => new T.RingGeometry(0.95, 1.18, 24)),
+        new T.MeshBasicMaterial({ color: c.accent, transparent: true, opacity: 0.58, side: T.DoubleSide })
       );
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06;
       g.add(ring);
+
       if (isGold) {
         const beam = new T.Mesh(
-          new T.CylinderGeometry(0.08, 0.28, 16, 12, 1, true),
-          new T.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.36, depthWrite: false, side: T.DoubleSide })
+          new T.CylinderGeometry(0.08, 0.34, 18, 12, 1, true),
+          new T.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.32, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending })
         );
-        beam.position.y = 8;
+        beam.position.y = 9;
         g.add(beam);
+        const pl = new T.PointLight(0xf59e0b, 1.1, 12);
+        pl.position.y = 1.6;
+        g.add(pl);
       }
       g.position.set(c.x, 0, c.z);
       scene.add(g);
@@ -747,7 +1299,7 @@ export function mountFps(container, ctx) {
     c.width = 192; c.height = 48;
     const g = c.getContext("2d");
     g.clearRect(0, 0, 192, 48);
-    g.fillStyle = "rgba(2,6,23,0.72)";
+    g.fillStyle = "rgba(12,15,19,0.78)";
     g.fillRect(16, 2, 160, 42);
     g.font = "bold 18px system-ui, sans-serif";
     g.textAlign = "center";
@@ -760,23 +1312,38 @@ export function mountFps(container, ctx) {
     return c;
   }
 
-  // Nhân vật đầy đủ hitbox (giáp, mũ, kính, tay, chân đều nhận sát thương!)
+  // Nhân vật tương phản rõ với môi trường, kính phát sáng nhẹ & bóng đổ dưới chân
   function model(k) {
     if (models[k]) return models[k];
     const g = new T.Group(), color = SLOT_META[k.slice(1)]?.hex || 0x38bdf8;
-    const torso = box(0.76, 0.92, 0.42, color, 0, 1.04, 0, g);
-    const vest = box(0.84, 0.58, 0.5, 0x1e293b, 0, 1.06, 0, g);
-    const head = box(0.46, 0.46, 0.46, 0xf1c9a5, 0, 1.78, 0, g);
-    const helmet = box(0.54, 0.24, 0.54, color, 0, 1.98, 0, g);
-    const visor = box(0.44, 0.12, 0.1, 0x0f172a, 0, 1.8, -0.23, g);
-    const legL = box(0.25, 0.62, 0.29, 0x1f2937, -0.19, 0.31, 0, g);
-    const legR = box(0.25, 0.62, 0.29, 0x1f2937, 0.19, 0.31, 0, g);
-    const armL = box(0.19, 0.56, 0.19, color, -0.49, 1.15, 0, g);
-    const armR = box(0.19, 0.56, 0.19, color, 0.49, 1.15, -0.14, g);
-    box(0.12, 0.14, 0.95, 0x111827, 0.34, 1.24, -0.48, g);
+    const torso = box(0.76, 0.92, 0.42, color, 0, 1.04, 0, g, null, 1, 1, true, false);
+    const vest = box(0.84, 0.58, 0.5, 0x20262e, 0, 1.06, 0, g, "gunMetal", 1, 1, true, false);
+    const head = box(0.46, 0.46, 0.46, 0xedc6a4, 0, 1.78, 0, g, null, 1, 1, true, false);
+    const helmet = box(0.55, 0.24, 0.55, color, 0, 1.98, 0, g, null, 1, 1, true, false);
+    const visor = new T.Mesh(
+      getCachedGeo("pVisor", () => new T.BoxGeometry(0.44, 0.12, 0.1)),
+      getStdMat(0x22d3ee, null, 1, 1, { r: 0.2, m: 0.3, em: mate(k) ? 0x22c55e : 0xf97316, ei: 1.0 })
+    );
+    visor.position.set(0, 1.8, -0.23);
+    g.add(visor);
+    const legL = box(0.25, 0.62, 0.29, 0x262c34, -0.19, 0.31, 0, g, null, 1, 1, true, false);
+    const legR = box(0.25, 0.62, 0.29, 0x262c34, 0.19, 0.31, 0, g, null, 1, 1, true, false);
+    const armL = box(0.19, 0.56, 0.19, color, -0.49, 1.15, 0, g, null, 1, 1, true, false);
+    const armR = box(0.19, 0.56, 0.19, color, 0.49, 1.15, -0.14, g, null, 1, 1, true, false);
+    box(0.12, 0.14, 0.95, 0x1c2026, 0.34, 1.24, -0.48, g, "gunMetal", 1, 1, false, false);
+
+    // Bóng đổ mềm ngay dưới chân giúp nhân vật không bị "lơ lửng" trên mobile
+    const shadowDisc = new T.Mesh(
+      getCachedGeo("pShadow", () => new T.CircleGeometry(0.62, 16)),
+      new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false })
+    );
+    shadowDisc.rotation.x = -Math.PI / 2;
+    shadowDisc.position.y = 0.04;
+    g.add(shadowDisc);
+
     const muzzle = new T.Mesh(
-      new T.OctahedronGeometry(0.14, 0),
-      new T.MeshBasicMaterial({ color: 0xfde047 })
+      getCachedGeo("mOct", () => new T.OctahedronGeometry(0.15, 0)),
+      new T.MeshBasicMaterial({ color: 0xffd257, blending: T.AdditiveBlending })
     );
     muzzle.position.set(0.34, 1.26, -1.0);
     muzzle.visible = false;
@@ -808,9 +1375,10 @@ export function mountFps(container, ctx) {
     [fxList, tracers, sparks, projectiles].forEach((arr) => {
       while (arr.length) {
         const it = arr.pop();
-        scene.remove(it.m || it.line);
-        (it.m || it.line).geometry?.dispose();
-        (it.m || it.line).material?.dispose();
+        const obj = it.m || it.line;
+        scene.remove(obj);
+        if (!it.sharedGeo) obj.geometry?.dispose();
+        obj.material?.dispose();
       }
     });
     pings.length = 0;
@@ -865,29 +1433,33 @@ export function mountFps(container, ctx) {
     else if (i === 5) useMedkit();
   }
 
-  function spawnTracer(from, to, color = 0xfef08a) {
+  function spawnTracer(from, to, color = 0xffd257) {
     const geo = new T.BufferGeometry().setFromPoints([from, to]);
-    const mat = new T.LineBasicMaterial({ color, transparent: true, opacity: 0.9 });
+    const mat = new T.LineBasicMaterial({ color, transparent: true, opacity: 0.92, blending: T.AdditiveBlending });
     const line = new T.Line(geo, mat);
     scene.add(line);
-    tracers.push({ line, life: 0.075, max: 0.075 });
+    tracers.push({ line, life: 0.075, max: 0.075, sharedGeo: false });
   }
 
-  function spawnSparks(pos, color = 0xfde047, n = 4) {
+  // Va chạm tái sử dụng Geometry: tia lửa cho kim loại/tường, bụi mù cho nền đất
+  function spawnSparks(pos, color = 0xffb703, n = 4, isDust = false) {
+    const geo = getCachedGeo(isDust ? "puffGeo" : "sparkGeo", () =>
+      isDust ? new T.BoxGeometry(0.18, 0.14, 0.18) : new T.BoxGeometry(0.075, 0.075, 0.075)
+    );
     for (let i = 0; i < n; i++) {
-      const m = new T.Mesh(
-        new T.BoxGeometry(0.08, 0.08, 0.08),
-        new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.95 })
-      );
+      const mat = new T.MeshBasicMaterial({ color, transparent: true, opacity: isDust ? 0.68 : 0.95 });
+      const m = new T.Mesh(geo, mat);
       m.position.copy(pos);
       scene.add(m);
       sparks.push({
         m,
-        vx: (Math.random() - 0.5) * 7,
-        vy: 1.5 + Math.random() * 4.5,
-        vz: (Math.random() - 0.5) * 7,
-        life: 0.25 + Math.random() * 0.15,
-        max: 0.4,
+        vx: (Math.random() - 0.5) * (isDust ? 3.2 : 7.5),
+        vy: (isDust ? 1.2 : 1.8) + Math.random() * (isDust ? 2.4 : 4.5),
+        vz: (Math.random() - 0.5) * (isDust ? 3.2 : 7.5),
+        life: (isDust ? 0.38 : 0.22) + Math.random() * 0.18,
+        max: isDust ? 0.56 : 0.4,
+        dust: isDust,
+        sharedGeo: true,
       });
     }
   }
@@ -910,7 +1482,7 @@ export function mountFps(container, ctx) {
     const zoomMod = scoped ? 0.52 : ads ? 0.72 : 1;
     recoilPitch += s.recoil * zoomMod;
     recoilKick = Math.min(0.24, recoilKick + 0.13);
-    muzzleTimer = 0.05;
+    muzzleTimer = 0.055;
 
     if (now - lastShotEvt > 180) {
       lastShotEvt = now;
@@ -937,9 +1509,16 @@ export function mountFps(container, ctx) {
         if (u?.k) {
           if (u.head) headshot = true;
           dmg[u.k] = (dmg[u.k] || 0) + s.dmg * (u.head ? 2 : 1);
-          spawnSparks(hit.point, u.head ? 0xfacc15 : 0xef4444, u.head ? 5 : 3);
+          spawnSparks(hit.point, u.head ? 0xfacc15 : 0xef4444, u.head ? 5 : 3, false);
         } else if (i === 0 || s.pel <= 2) {
-          spawnSparks(hit.point, 0xe2e8f0, 2);
+          spawnSparks(hit.point, 0xffb703, 3, false);
+        }
+      } else if ((i === 0 || s.pel <= 2) && ray.ray.direction.y < -0.02) {
+        // Bụi đất khi bắn trượt xuống sàn
+        const tGround = -ray.ray.origin.y / ray.ray.direction.y;
+        if (tGround > 1 && tGround < 85) {
+          const gPt = ray.ray.at(tGround, new T.Vector3());
+          spawnSparks(gPt, 0x9c8b78, 3, true);
         }
       }
     }
@@ -992,38 +1571,41 @@ export function mountFps(container, ctx) {
 
   function launchProjectile(type, sx, sz, tx, tz) {
     const m = new T.Mesh(
-      type === "grenade" ? new T.SphereGeometry(0.18, 10, 8) : new T.CylinderGeometry(0.11, 0.11, 0.34, 8),
-      new T.MeshBasicMaterial({ color: type === "grenade" ? 0xef4444 : 0xcbd5e1 })
+      getCachedGeo(type === "grenade" ? "prGren" : "prSmk", () =>
+        type === "grenade" ? new T.SphereGeometry(0.18, 10, 8) : new T.CylinderGeometry(0.11, 0.11, 0.34, 8)
+      ),
+      new T.MeshBasicMaterial({ color: type === "grenade" ? 0xef4444 : 0x9ca3af })
     );
     m.position.set(sx, 1.5, sz);
     scene.add(m);
-    projectiles.push({ m, type, sx, sz, tx, tz, t: 0, dur: 0.42 });
+    projectiles.push({ m, type, sx, sz, tx, tz, t: 0, dur: 0.42, sharedGeo: true });
   }
 
   function spawnFx(type, x, z) {
     if (type === "grenade") {
       const m = new T.Mesh(
-        new T.SphereGeometry(5.2, 16, 12),
-        new T.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.72, depthWrite: false })
+        getCachedGeo("boomSph", () => new T.SphereGeometry(5.2, 16, 12)),
+        new T.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.78, depthWrite: false, blending: T.AdditiveBlending })
       );
       m.position.set(x, 1.4, z);
       scene.add(m);
-      fxList.push({ m, life: 0.55, max: 0.55, grow: 1.5 });
-      spawnSparks(new T.Vector3(x, 1.2, z), 0xfacc15, 12);
+      fxList.push({ m, life: 0.55, max: 0.55, grow: 1.5, sharedGeo: true });
+      spawnSparks(new T.Vector3(x, 1.2, z), 0xffd257, 10, false);
+      spawnSparks(new T.Vector3(x, 0.8, z), 0x7c746c, 6, true);
       boomSfx(me ? Math.hypot(me.x - x, me.z - z) : 0);
     } else {
-      // Khói nhiều cụm dày che tầm nhìn chân thực
+      const smkGeo = getCachedGeo("smkSph", () => new T.SphereGeometry(3.8, 12, 10));
       for (let i = 0; i < 4; i++) {
         const ox = (i === 0 ? 0 : Math.cos(i * 2.1) * 2.2);
         const oz = (i === 0 ? 0 : Math.sin(i * 2.1) * 2.2);
-        const r = i === 0 ? 4.4 : 3.2;
         const m = new T.Mesh(
-          new T.SphereGeometry(r, 12, 10),
-          new T.MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.78, depthWrite: false })
+          smkGeo,
+          new T.MeshBasicMaterial({ color: 0x9ea5ad, transparent: true, opacity: 0.8, depthWrite: false })
         );
+        m.scale.setScalar(i === 0 ? 1.15 : 0.85);
         m.position.set(x + ox, 2.2 + (i % 2) * 0.8, z + oz);
         scene.add(m);
-        fxList.push({ m, life: 8.5, max: 8.5, grow: 0.25 });
+        fxList.push({ m, life: 8.5, max: 8.5, grow: 0.25, sharedGeo: true });
       }
       tone(280, 0.35, 0.06, "sine", 140);
     }
@@ -1150,8 +1732,8 @@ export function mountFps(container, ctx) {
     if (muzzleTimer > 0) {
       muzzleTimer -= dt;
       muzzleFlash.visible = !scoped;
-      muzzleFlash.rotation.z += dt * 40;
-      muzzleLight.intensity = scoped ? 0 : 2.2;
+      muzzleFlash.rotation.z += dt * 45;
+      muzzleLight.intensity = scoped ? 0 : 2.8;
     } else {
       muzzleFlash.visible = false;
       muzzleLight.intensity = 0;
@@ -1189,16 +1771,16 @@ export function mountFps(container, ctx) {
     if (!me || !state) return;
     const g = radarCtx, S = 192, C = S / 2, sc = S / (HALF * 2.1);
     g.clearRect(0, 0, S, S);
-    g.fillStyle = "rgba(2,6,23,0.82)";
+    g.fillStyle = "rgba(12,15,19,0.88)";
     g.fillRect(0, 0, S, S);
 
     // Đường phố chính
-    g.fillStyle = "rgba(100,116,139,0.28)";
+    g.fillStyle = "rgba(100,108,118,0.32)";
     g.fillRect(0, C - 8, S, 16);
     g.fillRect(C - 8, 0, 16, S);
 
     // Vẽ tường & tòa nhà thật lên bản đồ nhỏ!
-    g.fillStyle = "rgba(148,163,184,0.45)";
+    g.fillStyle = "rgba(148,158,168,0.48)";
     WALLS.forEach(([wx, wz, w, d, , , kind]) => {
       if (kind === "crate") return;
       g.fillRect(C + (wx - w / 2) * sc, C + (wz - d / 2) * sc, Math.max(2, w * sc), Math.max(2, d * sc));
@@ -1213,7 +1795,7 @@ export function mountFps(container, ctx) {
     // Rương còn mở được
     CHESTS.forEach((c, i) => {
       if (!chestGroups[i]?.visible) return;
-      g.fillStyle = i === CHESTS.length - 1 ? "#facc15" : "#38bdf8";
+      g.fillStyle = i === CHESTS.length - 1 ? "#facc15" : "#22d3ee";
       g.fillRect(C + c.x * sc - 4, C + c.z * sc - 4, 8, 8);
     });
 
@@ -1236,12 +1818,12 @@ export function mountFps(container, ctx) {
     // Bản thân + nón góc nhìn
     const px = C + me.x * sc, py = C + me.z * sc;
     const ang = Math.atan2(-Math.cos(me.yaw), -Math.sin(me.yaw));
-    g.fillStyle = "rgba(250,204,21,0.22)";
+    g.fillStyle = "rgba(245,158,11,0.26)";
     g.beginPath(); g.moveTo(px, py);
     g.arc(px, py, 24, ang - 0.55, ang + 0.55); g.closePath(); g.fill();
-    g.fillStyle = "#facc15";
+    g.fillStyle = "#fbbf24";
     g.beginPath(); g.arc(px, py, 5.5, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = "#020617"; g.lineWidth = 2; g.stroke();
+    g.strokeStyle = "#0a0c0f"; g.lineWidth = 2; g.stroke();
   }
 
   function syncDrops() {
@@ -1249,7 +1831,6 @@ export function mountFps(container, ctx) {
     Object.keys(drops).forEach((k) => {
       if (!cur[k]) {
         scene.remove(drops[k]);
-        drops[k].traverse?.((o) => { o.geometry?.dispose(); o.material?.dispose(); });
         delete drops[k];
       }
     });
@@ -1258,15 +1839,15 @@ export function mountFps(container, ctx) {
       const col = d.kind === "gun" ? (GUNS[d.id]?.color ?? 0x94a3b8) : (ITEMS[d.id]?.hex ?? 0x22c55e);
       const g = new T.Group();
       if (d.kind === "gun") {
-        box(0.22, 0.24, 0.92, col, 0, 0.48, 0, g);
-        box(0.1, 0.22, 0.16, 0x0f172a, 0, 0.34, 0.12, g);
+        box(0.22, 0.24, 0.92, col, 0, 0.48, 0, g, "gunMetal", 1, 1, false, false);
+        box(0.1, 0.22, 0.16, 0x1a1e24, 0, 0.34, 0.12, g, "gunMetal", 1, 1, false, false);
       } else {
-        box(0.54, 0.36, 0.54, col, 0, 0.46, 0, g);
-        if (d.id === "medkit") box(0.26, 0.06, 0.26, 0xffffff, 0, 0.66, 0, g);
+        box(0.54, 0.36, 0.54, col, 0, 0.46, 0, g, null, 1, 1, false, false);
+        if (d.id === "medkit") box(0.26, 0.06, 0.26, 0xffffff, 0, 0.66, 0, g, null, 1, 1, false, false);
       }
       const ring = new T.Mesh(
-        new T.RingGeometry(0.45, 0.58, 18),
-        new T.MeshBasicMaterial({ color: d.kind === "gun" ? 0xfacc15 : col, transparent: true, opacity: 0.7, side: T.DoubleSide })
+        getCachedGeo("dRing", () => new T.RingGeometry(0.45, 0.6, 18)),
+        new T.MeshBasicMaterial({ color: d.kind === "gun" ? 0xf59e0b : col, transparent: true, opacity: 0.72, side: T.DoubleSide })
       );
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08;
       g.add(ring);
@@ -1281,7 +1862,28 @@ export function mountFps(container, ctx) {
     if (contextLost || !renderer || !scene || !camera) return;
     const dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000));
     lastT = now;
+    idleTime += dt;
     resizeRenderer();
+
+    // Bụi/tàn tro bay nhẹ trong không khí
+    if (dustPoints && dustPositions) {
+      for (let i = 0; i < dustSpeeds.length; i++) {
+        const idx = i * 3;
+        dustPositions[idx] += Math.sin(idleTime * 0.4 + i) * dt * 0.35;
+        dustPositions[idx + 1] += dt * dustSpeeds[i] * 0.35;
+        if (dustPositions[idx + 1] > 11.5) dustPositions[idx + 1] = 0.5;
+      }
+      dustPoints.geometry.attributes.position.needsUpdate = true;
+    }
+
+    // Nhấp nháy đèn đường hỏng
+    for (let i = 0; i < lampBulbs.length; i++) {
+      const lb = lampBulbs[i];
+      if (lb.flicker) {
+        const f = Math.sin(idleTime * 9.5 + lb.phase) * Math.sin(idleTime * 23.0 + lb.phase);
+        lb.mat.emissiveIntensity = f > 0.6 ? 0.35 : 1.45;
+      }
+    }
 
     if (!state?.players || !me) {
       renderer.clear();
@@ -1354,7 +1956,9 @@ export function mountFps(container, ctx) {
       );
       pr.m.rotation.x += dt * 9;
       if (u >= 1) {
-        scene.remove(pr.m); pr.m.geometry.dispose(); pr.m.material.dispose();
+        scene.remove(pr.m);
+        if (!pr.sharedGeo) pr.m.geometry.dispose();
+        pr.m.material.dispose();
         projectiles.splice(i, 1);
         spawnFx(pr.type, pr.tx, pr.tz);
         if (pr.type === "grenade" && alive()) {
@@ -1367,10 +1971,13 @@ export function mountFps(container, ctx) {
     for (let i = fxList.length - 1; i >= 0; i--) {
       const fx = fxList[i]; fx.life -= dt;
       const ratio = Math.max(0, fx.life / fx.max);
-      fx.m.material.opacity = ratio * 0.72;
+      fx.m.material.opacity = ratio * 0.78;
       if (fx.grow) fx.m.scale.setScalar(1 + (1 - ratio) * fx.grow);
       if (fx.life <= 0) {
-        scene.remove(fx.m); fx.m.geometry.dispose(); fx.m.material.dispose(); fxList.splice(i, 1);
+        scene.remove(fx.m);
+        if (!fx.sharedGeo) fx.m.geometry.dispose();
+        fx.m.material.dispose();
+        fxList.splice(i, 1);
       }
     }
     for (let i = tracers.length - 1; i >= 0; i--) {
@@ -1382,11 +1989,20 @@ export function mountFps(container, ctx) {
     }
     for (let i = sparks.length - 1; i >= 0; i--) {
       const sp = sparks[i]; sp.life -= dt;
-      sp.vy -= 14 * dt;
+      if (sp.dust) {
+        sp.vx *= Math.pow(0.25, dt);
+        sp.vz *= Math.pow(0.25, dt);
+        sp.m.scale.setScalar(1 + (1 - sp.life / sp.max) * 1.4);
+      } else {
+        sp.vy -= 14 * dt;
+      }
       sp.m.position.x += sp.vx * dt; sp.m.position.y += sp.vy * dt; sp.m.position.z += sp.vz * dt;
-      sp.m.material.opacity = Math.max(0, sp.life / sp.max);
+      sp.m.material.opacity = Math.max(0, sp.life / sp.max) * (sp.dust ? 0.65 : 0.95);
       if (sp.life <= 0) {
-        scene.remove(sp.m); sp.m.geometry.dispose(); sp.m.material.dispose(); sparks.splice(i, 1);
+        scene.remove(sp.m);
+        if (!sp.sharedGeo) sp.m.geometry.dispose();
+        sp.m.material.dispose();
+        sparks.splice(i, 1);
       }
     }
 
@@ -1407,18 +2023,20 @@ export function mountFps(container, ctx) {
       camera.updateProjectionMatrix();
     }
 
-    // Hoạt ảnh súng (ADS trượt giữa, nạp đạn nghiêng xuống, giật lùi)
+    // Hoạt ảnh súng (nhịp thở nhẹ + bobbing đi bộ + ADS trượt giữa + nạp đạn nghiêng xuống + giật lùi)
+    const breatheY = Math.sin(idleTime * 2.1) * 0.004;
     const reloadTilt = me.reload ? -0.58 : 0;
     const gx = ads ? 0.12 : 0.24;
     const gy = ads ? -0.16 : -0.21;
     const gz = ads ? -0.36 : -0.44;
-    gunPivot.position.x += (gx + bobX - gunPivot.position.x) * Math.min(1, dt * 16);
-    gunPivot.position.y += (gy + Math.abs(bobY) * 0.45 + (me.reload ? -0.12 : 0) - gunPivot.position.y) * Math.min(1, dt * 16);
+    gunPivot.position.x += (gx + bobX * (ads ? 0.4 : 1) - gunPivot.position.x) * Math.min(1, dt * 16);
+    gunPivot.position.y += (gy + breatheY + Math.abs(bobY) * 0.45 + (me.reload ? -0.12 : 0) - gunPivot.position.y) * Math.min(1, dt * 16);
     gunPivot.position.z = gz + recoilKick * 0.52;
     gunPivot.rotation.x += (reloadTilt + recoilKick * 0.85 - gunPivot.rotation.x) * Math.min(1, dt * 16);
+    gunPivot.rotation.z += ((bobX * -1.4) - gunPivot.rotation.z) * Math.min(1, dt * 12);
     gunPivot.visible = !scoped && !spectate && me.hp > 0;
 
-    // Tâm ngắm nhỏ + hitmarker
+    // Tâm ngắm nhỏ + hitmarker + giãn nhẹ khi bắn liên thanh
     if (hitTimer > 0) {
       hitTimer -= dt;
       cross.classList.add("hit");
@@ -1427,7 +2045,7 @@ export function mountFps(container, ctx) {
       cross.classList.remove("hit");
       hitmarkEl.classList.remove("on");
     }
-    const sprScale = ads ? 0.82 + recoilKick * 3.0 : 1 + recoilKick * 4.5;
+    const sprScale = ads ? 0.8 + recoilKick * 3.0 : 1 + recoilKick * 4.8;
     cross.style.transform = `translate(-50%,-50%) scale(${sprScale.toFixed(2)})`;
 
     // Phản hồi sát thương / máu thấp
@@ -1494,12 +2112,12 @@ export function mountFps(container, ctx) {
     } else if (me.reload && alive()) {
       progEl.classList.add("on");
       progTxt.textContent = "Đang nạp đạn...";
-      progFill.style.background = "#facc15";
+      progFill.style.background = "#f59e0b";
       progFill.style.width = `${Math.min(100, Math.max(0, (1 - (me.reload - now) / me.reloadDur) * 100)).toFixed(1)}%`;
     } else if (nearC > 0.05 && alive()) {
       progEl.classList.add("on");
       progTxt.textContent = "Đang mở rương...";
-      progFill.style.background = "#38bdf8";
+      progFill.style.background = "#22d3ee";
       progFill.style.width = `${Math.min(100, (nearC / 0.45) * 100).toFixed(1)}%`;
     } else progEl.classList.remove("on");
 
@@ -1642,7 +2260,6 @@ export function mountFps(container, ctx) {
       const up = here.filter(([, p]) => p.hp > 0);
       if (up.length < 2) result = up[0] ? `${pName(up[0][0])} sống sót cuối cùng!` : "Hòa!";
     } else if (mode === "team") {
-      // Đội 1 = Ô 1+3 (team 0), Đội 2 = Ô 2+4 (team 1)
       if (new Set(here.map(([k]) => team(k))).size < 2) result = `Đội ${team(here[0][0]) + 1} thắng!`;
       const sum = [0, 0];
       all.forEach(([k, p]) => { sum[team(k)] += p.k || 0; });
@@ -1823,12 +2440,14 @@ export function mountFps(container, ctx) {
       if (document.pointerLockElement) document.exitPointerLock?.();
       if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
       clearFx();
-      Object.values(texCache).forEach((t) => t.dispose());
-      scene?.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); });
-      gunScene?.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); });
+      Object.values(texCache).forEach((t) => { t.map?.dispose(); t.bumpMap?.dispose(); });
+      Object.values(matCache).forEach((m) => m.dispose());
+      Object.values(geoCache).forEach((g) => g.dispose());
+      scene?.traverse((o) => { if (o.isPoints) { o.geometry?.dispose(); o.material?.dispose(); } });
       renderer?.dispose();
       renderer?.forceContextLoss?.();
       ac?.close?.().catch(() => {});
     },
   };
 }
+```
