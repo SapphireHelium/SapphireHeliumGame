@@ -114,7 +114,7 @@ const GAMES = [
   },
   {
     id: "tankwars",
-    title: "Tank Wars 3D",
+    title: "Tank Wars Ver2.0",
     desc: "Bắn xe tăng đối kháng · 3 bản đồ · 6 kỹ năng hộp bí ẩn",
     players: "2 – 4 người chơi",
     playable: true,
