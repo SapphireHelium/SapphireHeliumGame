@@ -319,7 +319,7 @@ async function selectGame(gameId) {
   const hostSlot = getHostSlot();
   if (mySlot !== hostSlot) {
     const hostName = roomSlots[hostSlot]?.name || "chủ phòng";
-    showToast(`Chỉ người chơi có số thứ tự thấp nhất (Ô ${hostSlot} - ${hostName}) mới được chọn game!`, "warn");
+    showToast(`Chỉ ${chủ_phòng} mới được chọn game!`, "warn");
     return;
   }
 
