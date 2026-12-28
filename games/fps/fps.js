@@ -1,12 +1,3 @@
-```javascript
-/**
- * games/fps/fps.js — Dead Zone: Đô Thị Hoang
- * Bản nâng cấp đồ họa & thẩm mỹ: Hậu tận thế đô thị (Post-apocalyptic gritty),
- * procedural canvas textures + bumpMap, sky dome + FogExp2, Hemisphere/Directional/Point lighting,
- * PCFSoftShadowMap, props môi trường, viewmodel súng kim loại xước, VFX bụi/tia lửa/chớp lửa,
- * tối ưu cache Geometry/Material cho PC & Mobile.
- * Giữ nguyên 100% logic gameplay, đồng bộ Firebase, điều khiển và cơ chế vũ khí.
- */
 import { db, ref, push, update, onValue, runTransaction, serverNow, SLOT_META, escapeHtml }
   from "../../js/firebase-config.js";
 
@@ -2450,4 +2441,3 @@ export function mountFps(container, ctx) {
     },
   };
 }
-```
