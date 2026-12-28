@@ -1,4 +1,3 @@
-
 import { db, ref, push, set, update, remove, onValue, runTransaction, serverNow, SLOT_META, escapeHtml }
   from "../../js/firebase-config.js";
 
@@ -9,6 +8,19 @@ const SPEED_BASE = 7.8;
 const SPEED_LOW = 7.0; // -10% khi máu < 40
 const MISSILE_MAX_LIFE = 7.0;
 const MISSILE_FALL_WARN = 1.5;
+
+const BARREL_R = 0.72;
+const BARREL_BLAST_R = 5.0;
+const BARREL_DMG = 40;
+
+const MINE_R = 0.65;
+const MINE_ARM_DIST = 2.2;
+const MINE_TRIGGER_R = 1.35;
+const MINE_DMG = 30;
+const MINE_ROOT_MS = 10000;
+
+const SHIELD_MS = 3000;
+const BOUNCE_LIFE = 30.0;
 
 const MAPS = {
   1: {
@@ -28,7 +40,7 @@ const MAPS = {
     mmGround: "#a8c0d6", mmObs: "#344659", mmTree: "#1b4d44", mmWall: "#233447",
   },
   3: {
-    name: "Thị trấn hoang", icon: "🏚️", desc: "Mặt đường xám rõ nét, tường gạch đổ và tro tàn",
+    name: "Thị trấn hoang", icon: "🏚️", desc: "Mặt đường xám rõ nét, tường gạch đổ và thùng nổ",
     ground: 0x525a64, lane: "#464e57", skirt: 0x232930, obs: 0x8a796b, obsTop: 0x6c5f55,
     deco: 0x3e463a, wall: 0x39414a, wallCap: 0xd97706, sky: 0x10161f, fog: 0x1b222c,
     sun: 0xffdfc2, hemiSky: 0xdbe4f0, hemiGround: 0x3a2c24,
@@ -70,14 +82,52 @@ const OBS = {
   ],
 };
 
+// Thùng nhiên liệu nổ đặt gần các bức tường gạch (Map 3) và vật cản chiến thuật (Map 1, 2)
+const BARRELS = {
+  1: [
+    { x: -6.4, z: -5.5, r: BARREL_R },
+    { x: 6.4, z: 5.5, r: BARREL_R },
+    { x: 6.4, z: -5.5, r: BARREL_R },
+    { x: -6.4, z: 5.5, r: BARREL_R },
+    { x: -16.8, z: 0, r: BARREL_R },
+    { x: 16.8, z: 0, r: BARREL_R },
+  ],
+  2: [
+    { x: -3.6, z: 0, r: BARREL_R },
+    { x: 3.6, z: 0, r: BARREL_R },
+    { x: 0, z: -6.5, r: BARREL_R },
+    { x: 0, z: 6.5, r: BARREL_R },
+    { x: -18.0, z: 0, r: BARREL_R },
+    { x: 18.0, z: 0, r: BARREL_R },
+  ],
+  3: [
+    // Sát 4 bức tường gạch chéo
+    { x: -6.7, z: -7, r: BARREL_R },
+    { x: 6.7, z: 7, r: BARREL_R },
+    { x: 6.7, z: -7, r: BARREL_R },
+    { x: -6.7, z: 7, r: BARREL_R },
+    // Sát 2 bức tường gạch hai cánh
+    { x: -18.8, z: 0, r: BARREL_R },
+    { x: 18.8, z: 0, r: BARREL_R },
+    // Sát 2 bức tường gạch trên/dưới
+    { x: -4.2, z: -14.5, r: BARREL_R },
+    { x: 4.2, z: 14.5, r: BARREL_R },
+  ],
+};
+
 const SPAWNS = { 1: [-27, -16], 2: [27, 16], 3: [27, -16], 4: [-27, 16] };
+
+// Tỉ lệ ra kỹ năng từ thấp đến cao tương ứng sức mạnh mang lại (tổng = 100%, thấp nhất 5%)
 const SKILLS = {
-  stealth: { name: "Tàng hình", icon: "👻", rate: 15, color: "#22d3ee" },
-  missile: { name: "Tên lửa đạn đạo", icon: "🚀", rate: 15, dmg: 60, speed: SPEED_BASE * 0.9, color: "#fb7185" },
-  rail:    { name: "Pháo điện từ", icon: "⚡", rate: 10, dmg: 100, speed: 110, color: "#38bdf8" },
-  smg:     { name: "Pháo tiểu liên", icon: "🔫", rate: 20, dmg: 30, speed: 38, color: "#facc15" },
-  ap:      { name: "Đạn xuyên giáp", icon: "💥", rate: 20, dmg: 70, speed: 31, color: "#fb923c" },
-  repair:  { name: "Sửa chữa", icon: "🔧", rate: 20, color: "#4ade80" },
+  rail:    { name: "Pháo điện từ",    icon: "⚡", rate: 5,  dmg: 100, speed: 110,              color: "#38bdf8" },
+  ap:      { name: "Đạn xuyên giáp",  icon: "💥", rate: 7,  dmg: 70,  speed: 31,               color: "#fb923c" },
+  missile: { name: "Tên lửa đạn đạo", icon: "🚀", rate: 8,  dmg: 60,  speed: SPEED_BASE * 0.9, color: "#fb7185" },
+  stealth: { name: "Tàng hình",       icon: "👻", rate: 10,                                    color: "#22d3ee" },
+  shield:  { name: "Lá chắn",         icon: "🛡️", rate: 10, dur: SHIELD_MS,                    color: "#60a5fa" },
+  repair:  { name: "Sửa chữa",        icon: "🔧", rate: 12,                                    color: "#4ade80" },
+  smg:     { name: "Pháo tiểu liên",  icon: "🔫", rate: 14, dmg: 30,  speed: 38,               color: "#facc15" },
+  bounce:  { name: "Đạn nảy",         icon: "🟣", rate: 16, dmg: 30,  speed: 28, life: BOUNCE_LIFE, color: "#c084fc" },
+  mine:    { name: "Mìn chống tăng",  icon: "💣", rate: 18, dmg: MINE_DMG, rootDur: MINE_ROOT_MS, color: "#ef4444" },
 };
 const SHELL = { dmg: 20, speed: 30 };
 
@@ -161,6 +211,56 @@ function rayToArenaEdge(x, z, a) {
   return { x: x + dx * t, z: z + dz * t, len: t };
 }
 
+// Tính khoảng cách tia ngắm từ nòng tới vật cản, thùng nổ hoặc biên sân gần nhất
+function raycastSight(x, z, a, mapId, destroyedObs, destroyedBarrels, maxLen = 68) {
+  const dx = Math.cos(a), dz = Math.sin(a);
+  const tx = dx > 1e-5 ? (W - x) / dx : dx < -1e-5 ? (-W - x) / dx : Infinity;
+  const tz = dz > 1e-5 ? (H - z) / dz : dz < -1e-5 ? (-H - z) / dz : Infinity;
+  let bestT = Math.max(0.2, Math.min(maxLen, tx, tz));
+  const step = 0.35;
+  const obsList = OBS[mapId] || [];
+  const brList = BARRELS[mapId] || [];
+  for (let d = 0.35; d < bestT; d += step) {
+    const px = x + dx * d, pz = z + dz * d;
+    if (obsList.some((o, i) => !destroyedObs?.[`o${i}`] && pointInObs(px, pz, o, 0.08))) {
+      bestT = d; break;
+    }
+    if (brList.some((br, i) => !destroyedBarrels?.[`b${i}`] && Math.hypot(px - br.x, pz - br.z) <= br.r + 0.08)) {
+      bestT = d; break;
+    }
+  }
+  return { x: x + dx * bestT, z: z + dz * bestT, len: bestT };
+}
+
+// Phản xạ vector vận tốc khi đạn nảy va vào vật cản hình hộp hoặc tròn
+function reflectOnObs(px, pz, dx, dz, o, pad = 0.14) {
+  if (o.shape === "box") {
+    const hw = o.hw + pad, hh = o.hh + pad;
+    const ox = hw - Math.abs(px - o.x);
+    const oz = hh - Math.abs(pz - o.z);
+    let nx = px, nz = pz, ndx = dx, ndz = dz;
+    if (ox < oz) {
+      const sign = px >= o.x ? 1 : -1;
+      ndx = Math.abs(dx) * sign;
+      nx = o.x + sign * (hw + 0.05);
+    } else {
+      const sign = pz >= o.z ? 1 : -1;
+      ndz = Math.abs(dz) * sign;
+      nz = o.z + sign * (hh + 0.05);
+    }
+    return { x: nx, z: nz, dx: ndx, dz: ndz };
+  }
+  let rx = px - o.x, rz = pz - o.z;
+  let dist = Math.hypot(rx, rz);
+  if (dist < 1e-5) { rx = -dx; rz = -dz; dist = Math.hypot(rx, rz) || 1; }
+  const nx = rx / dist, nz = rz / dist;
+  const dot = dx * nx + dz * nz;
+  const ndx = dot < 0 ? dx - 2 * dot * nx : dx;
+  const ndz = dot < 0 ? dz - 2 * dot * nz : dz;
+  const minR = o.r + pad + 0.05;
+  return { x: o.x + nx * minR, z: o.z + nz * minR, dx: ndx, dz: ndz };
+}
+
 const STYLE_ID = "tw-v3-styles";
 const STYLES = `
 .tw-shell, .tw-shell * { box-sizing: border-box; }
@@ -183,7 +283,7 @@ const STYLES = `
 @keyframes tw-float-up { 0% { opacity: 0; transform: translate(-50%, -10%) scale(.72); } 18% { opacity: 1; transform: translate(-50%, -55%) scale(1.18); } 100% { opacity: 0; transform: translate(-50%, -190%) scale(.9); } }
 
 .tw-hud-top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none; z-index: 6; }
-.tw-self-hud { min-width: 178px; max-width: 244px; padding: 8px 12px; border-radius: 12px; background: rgba(15,23,42,.78); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.16); box-shadow: 0 6px 20px rgba(0,0,0,.38); }
+.tw-self-hud { min-width: 178px; max-width: 254px; padding: 8px 12px; border-radius: 12px; background: rgba(15,23,42,.78); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.16); box-shadow: 0 6px 20px rgba(0,0,0,.38); }
 .tw-self-hud-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 5px; }
 .tw-self-name { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tw-self-hp-num { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; color: #f1f5f9; }
@@ -194,12 +294,16 @@ const STYLES = `
 .tw-self-hp-fill.low { background: linear-gradient(90deg, #b91c1c, #f87171); animation: tw-pulse-low .95s ease-in-out infinite; }
 @keyframes tw-pulse-low { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.32); } }
 .tw-status-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.tw-badge-warn, .tw-badge-stealth, .tw-badge-lock { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 99px; }
+.tw-badge-warn, .tw-badge-stealth, .tw-badge-lock, .tw-badge-shield, .tw-badge-root { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 99px; }
 .tw-badge-warn { background: rgba(239,68,68,.26); border: 1px solid rgba(248,113,113,.55); color: #fecaca; }
 .tw-badge-stealth { background: rgba(34,211,238,.22); border: 1px solid rgba(103,232,249,.65); color: #cffafe; }
+.tw-badge-shield { background: rgba(96,165,250,.28); border: 1px solid rgba(147,197,253,.85); color: #dbeafe; }
+.tw-badge-root { background: rgba(239,68,68,.38); border: 1px solid rgba(252,165,165,.9); color: #fee2e2; animation: tw-pulse-low .55s ease-in-out infinite; }
 .tw-badge-lock { background: rgba(244,63,94,.3); border: 1px solid rgba(251,113,133,.85); color: #ffe4e6; animation: tw-pulse-low .45s ease-in-out infinite; }
 .tw-stealth-bar { margin-top: 4px; height: 4px; border-radius: 99px; background: rgba(15,23,42,.85); overflow: hidden; }
 .tw-stealth-bar > div { height: 100%; background: linear-gradient(90deg, #06b6d4, #67e8f9); transition: width .07s linear; }
+.tw-shield-bar { margin-top: 4px; height: 4px; border-radius: 99px; background: rgba(15,23,42,.85); overflow: hidden; }
+.tw-shield-bar > div { height: 100%; background: linear-gradient(90deg, #2563eb, #93c5fd); transition: width .07s linear; }
 
 .tw-hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .tw-top-right-row { display: flex; align-items: center; gap: 6px; }
@@ -525,14 +629,15 @@ export function mountTankWars(container, ctx) {
   let lastSentX = 999, lastSentZ = 999, lastSentA = 999, lastSentHA = 999;
   let hudSig = "", lastWait = null, flashTimer = 0;
   let repairGuardRev = 0, crateClock = 0, crateCheckWarn = 0, fullSkillTipAt = 0;
-  let aimLine = null, reticleMesh = null, ambientPts = null, minimap = null, mmCtx = null;
+  let aimLine = null, reticleMesh = null, laserBeam = null, laserDot = null;
+  let ambientPts = null, minimap = null, mmCtx = null;
   let bullets = [], effects = [], debris = [], scorches = [], lasers = [], treads = [];
-  let seen = new Set(), deadAnnounced = new Set();
+  let seen = new Set(), deadAnnounced = new Set(), explodedBarrels = new Set(), triggeredMines = new Set();
   let me = null, skill = null, matchEndTs = 0, shared = null, dom = null;
   let raycaster = null, aimPlane = null, hitPt = null, tmpProj = null;
   let lockedOrientation = false, rotateDismissed = false, lastIsLandscape = null;
 
-  const tanks = {}, remoteVel = {}, meshes = {}, obsMeshes = [], crateMeshes = {}, keys = {};
+  const tanks = {}, remoteVel = {}, meshes = {}, obsMeshes = [], barrelMeshes = [], crateMeshes = {}, mineMeshes = {}, keys = {};
   const joy = { x: 0, y: 0, pid: null };
   const stats = { shots: 0, hits: 0, dmg: 0, kills: 0, crates: 0 };
   const MAX_EFFECTS = 88, MAX_DEBRIS = 56, MAX_SCORCHES = 28, MAX_TREADS = 72;
@@ -627,6 +732,10 @@ export function mountTankWars(container, ctx) {
     rail: () => { tone(240, 0.18, "sine", 0.1, 1900); tone(1950, 0.36, "sawtooth", 0.11, 80, 0.14); noise(0.32, 2200, 0.12, 0.12); },
     smg: () => { tone(440, 0.055, "square", 0.075, 95); noise(0.055, 1450, 0.065); },
     ap: () => { tone(108, 0.45, "sawtooth", 0.17, 28); noise(0.38, 720, 0.17); },
+    bounce: () => { tone(360, 0.12, "triangle", 0.11, 840); noise(0.09, 1300, 0.07); },
+    mine: () => { tone(280, 0.09, "sine", 0.08, 190); tone(520, 0.08, "triangle", 0.06, 420, 0.06); },
+    shield: () => { tone(520, 0.25, "sine", 0.09, 1080); tone(780, 0.3, "triangle", 0.06, 1320, 0.08); },
+    block: () => { tone(1240, 0.12, "sine", 0.09, 640); noise(0.06, 2200, 0.05); },
     missile: () => { [0, 0.1, 0.2].forEach((d) => tone(1280, 0.055, "square", 0.04, 1280, d)); noise(0.62, 1200, 0.1, 0.22); tone(210, 0.58, "sawtooth", 0.07, 820, 0.25); },
     stealth: () => { tone(980, 0.5, "sine", 0.08, 160); tone(640, 0.42, "triangle", 0.05, 120, 0.1); },
     repair: () => [380, 520, 740, 980].forEach((f, i) => tone(f, 0.15, "triangle", 0.08, f * 1.15, i * 0.065)),
@@ -688,6 +797,7 @@ export function mountTankWars(container, ctx) {
         ringFlat: new T.PlaneGeometry(1, 1),
         debrisBox: new T.DodecahedronGeometry(0.3, 0),
         treadMark: new T.PlaneGeometry(0.55, 0.24),
+        shieldDome: new T.SphereGeometry(1.72, 16, 12),
       },
       texs: {
         ground: makeGroundTexture(T, mapId),
@@ -858,6 +968,46 @@ export function mountTankWars(container, ctx) {
     return g;
   }
 
+  function buildBarrel(br) {
+    const g = new T.Group();
+    g.position.set(br.x, 0, br.z);
+    addContactShadow(g, 2.0, 2.0);
+    const bodyMat = new T.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4, metalness: 0.35, emissive: 0x7f1d1d, emissiveIntensity: 0.25 });
+    const stripeMat = new T.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35, metalness: 0.2, emissive: 0xca8a04, emissiveIntensity: 0.22 });
+    const capMat = new T.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.5, metalness: 0.6 });
+    mkMesh(new T.CylinderGeometry(0.62, 0.62, 1.48, 12), bodyMat, 0, 0.74, 0, g);
+    mkMesh(new T.CylinderGeometry(0.64, 0.64, 0.24, 12), stripeMat, 0, 0.78, 0, g, false);
+    mkMesh(new T.CylinderGeometry(0.65, 0.65, 0.1, 12), capMat, 0, 1.46, 0, g, false);
+    mkMesh(new T.CylinderGeometry(0.65, 0.65, 0.1, 12), capMat, 0, 0.08, 0, g, false);
+    const warnRing = new T.Mesh(shared.geos.ringFlat,
+      new T.MeshBasicMaterial({ map: shared.texs.ringThin, color: 0xf97316, transparent: true, opacity: 0.45, depthWrite: false }));
+    warnRing.rotation.x = -Math.PI / 2; warnRing.position.y = 0.04; warnRing.scale.setScalar(2.15);
+    g.add(warnRing);
+    g.userData = { warnRing };
+    scene.add(g);
+    return g;
+  }
+
+  function buildMineMesh(mData) {
+    const g = new T.Group();
+    g.position.set(mData.x, 0, mData.z);
+    const discMat = new T.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.55 });
+    const rimMat = new T.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7, metalness: 0.4 });
+    const ledMat = new T.MeshBasicMaterial({ color: mData.armed ? 0xef4444 : 0xf59e0b });
+    const ringMat = new T.MeshBasicMaterial({ map: shared.texs.ringThin, color: 0xef4444, transparent: true, opacity: mData.armed ? 0.55 : 0.18, depthWrite: false });
+    mkMesh(new T.CylinderGeometry(0.58, 0.66, 0.18, 8), discMat, 0, 0.09, 0, g, false);
+    mkMesh(new T.CylinderGeometry(0.42, 0.45, 0.24, 8), rimMat, 0, 0.12, 0, g, false);
+    const led = new T.Mesh(new T.SphereGeometry(0.14, 8, 6), ledMat);
+    led.position.set(0, 0.26, 0);
+    g.add(led);
+    const ring = new T.Mesh(shared.geos.ringFlat, ringMat);
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.scale.setScalar(2.6);
+    g.add(ring);
+    g.userData = { led, ledMat, ring, ringMat, armed: !!mData.armed, phase: Math.random() * Math.PI * 2 };
+    scene.add(g);
+    return g;
+  }
+
   function buildTank(k) {
     const g = new T.Group(), mine = k === me_();
     const color = slotHex(k);
@@ -889,6 +1039,19 @@ export function mountTankWars(container, ctx) {
     lockRing.rotation.x = -Math.PI / 2; lockRing.position.y = 0.13; lockRing.scale.setScalar(4.15);
     g.add(lockRing);
 
+    // Vòng khóa chân khi trúng mìn chống tăng
+    const rootRing = new T.Mesh(shared.geos.ringFlat,
+      new T.MeshBasicMaterial({ map: shared.texs.targetRing, color: 0xef4444, transparent: true, opacity: 0, depthWrite: false }));
+    rootRing.rotation.x = -Math.PI / 2; rootRing.position.y = 0.11; rootRing.scale.setScalar(3.2);
+    g.add(rootRing);
+
+    // Vòm lá chắn bảo vệ 3 giây trước mọi sát thương
+    const shieldMesh = new T.Mesh(shared.geos.shieldDome,
+      new T.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0, depthWrite: false, wireframe: false }));
+    shieldMesh.position.y = 0.72;
+    shieldMesh.scale.set(1.15, 0.78, 1.05);
+    g.add(shieldMesh);
+
     const hull = new T.Group();
     mkMesh(new T.BoxGeometry(2.3, 0.56, 1.56), bodyMat, 0, 0.56, 0, hull);
     mkMesh(new T.BoxGeometry(2.44, 0.22, 1.98), darkMat, 0, 0.42, 0, hull, false);
@@ -912,7 +1075,7 @@ export function mountTankWars(container, ctx) {
     dom.barsLayer.appendChild(bar);
 
     return (meshes[k] = {
-      g, hull, turret, barrel, shadowRing, invRing, lockRing, treadTex, flashMats, bar,
+      g, hull, turret, barrel, shadowRing, invRing, lockRing, rootRing, shieldMesh, treadTex, flashMats, bar,
       barFill: bar.querySelector(".tw-overhead-fill"),
       barTrail: bar.querySelector(".tw-overhead-trail"),
       hullA: 0, aimA: 0, recoil: 0, flashT: 0, lastX: null, lastZ: null,
@@ -972,6 +1135,7 @@ export function mountTankWars(container, ctx) {
           <div class="tw-self-hp-track"><div class="tw-self-hp-trail" style="width:100%"></div><div class="tw-self-hp-fill" style="width:100%"></div></div>
           <div class="tw-status-badges" style="display:none"></div>
           <div class="tw-stealth-bar" style="display:none"><div></div></div>
+          <div class="tw-shield-bar" style="display:none"><div></div></div>
         </div>
         <div class="tw-hud-right">
           <div class="tw-top-right-row">
@@ -1016,7 +1180,8 @@ export function mountTankWars(container, ctx) {
       flash: $(".tw-damage-flash"), barsLayer: $(".tw-bars-layer"), floatsLayer: $(".tw-floats-layer"),
       selfName: $(".tw-self-name"), selfHpNum: $(".tw-self-hp-num"), selfTrail: $(".tw-self-hp-trail"),
       selfFill: $(".tw-self-hp-fill"), selfBadges: $(".tw-status-badges"), stealthBar: $(".tw-stealth-bar"),
-      stealthFill: $(".tw-stealth-bar > div"), aliveBox: $(".tw-alive-box"), miniRoster: $(".tw-mini-roster"),
+      stealthFill: $(".tw-stealth-bar > div"), shieldBar: $(".tw-shield-bar"), shieldFill: $(".tw-shield-bar > div"),
+      aliveBox: $(".tw-alive-box"), miniRoster: $(".tw-mini-roster"),
       camBtn: $(".tw-cam-btn"), bannerStack: $(".tw-banner-stack"), cdCircle: $(".tw-cd-svg circle"),
       btnSkill: $(".tw-btn-skill"), skillIcon: $(".tw-btn-skill .tw-act-icon"),
       skillLabel: $(".tw-btn-skill .tw-act-label"), rotateHint: $(".tw-rotate-hint"), overlay: $(".tw-overlay"),
@@ -1062,6 +1227,7 @@ export function mountTankWars(container, ctx) {
     shared = buildSharedAssets(state.mapId);
     buildEnvironment(state.mapId);
     OBS[state.mapId].forEach((o, i) => { obsMeshes[i] = buildObstacle(state.mapId, o); });
+    (BARRELS[state.mapId] || []).forEach((br, i) => { barrelMeshes[i] = buildBarrel(br); });
 
     aimLine = new T.Line(
       new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3()]),
@@ -1075,6 +1241,19 @@ export function mountTankWars(container, ctx) {
     reticleMesh.rotation.x = -Math.PI / 2; reticleMesh.position.y = 0.09; reticleMesh.scale.setScalar(1.4);
     reticleMesh.visible = false;
     scene.add(reticleMesh);
+
+    // Tia sáng nhỏ màu đỏ trước nòng giúp người chơi mobile (và phím/joystick) dễ ngắm đường bay của đạn
+    const laserGeo = new T.PlaneGeometry(1, 0.13);
+    laserBeam = new T.Mesh(laserGeo,
+      new T.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.72, depthWrite: false, side: T.DoubleSide }));
+    laserBeam.rotation.x = -Math.PI / 2;
+    laserBeam.visible = false;
+    scene.add(laserBeam);
+
+    laserDot = new T.Mesh(new T.SphereGeometry(0.16, 8, 6),
+      new T.MeshBasicMaterial({ color: 0xff4444, transparent: true, opacity: 0.92, depthWrite: false }));
+    laserDot.visible = false;
+    scene.add(laserDot);
 
     camCurX = 0; camCurZ = 0;
     camCurDist = computeFullDist(arena.clientWidth || window.innerWidth, arena.clientHeight || window.innerHeight);
@@ -1156,12 +1335,14 @@ export function mountTankWars(container, ctx) {
       geos.forEach((g) => g.dispose?.()); mats.forEach((m) => m.dispose?.()); texs.forEach((tx) => tx.dispose?.());
     }
     renderer?.dispose(); renderer?.forceContextLoss();
-    renderer = scene = camera = arena = shared = aimLine = reticleMesh = ambientPts = null;
+    renderer = scene = camera = arena = shared = aimLine = reticleMesh = laserBeam = laserDot = ambientPts = null;
     minimap = mmCtx = dom = raycaster = aimPlane = hitPt = tmpProj = camDir = null;
     Object.keys(meshes).forEach((k) => delete meshes[k]);
     Object.keys(crateMeshes).forEach((k) => delete crateMeshes[k]);
+    Object.keys(mineMeshes).forEach((k) => delete mineMeshes[k]);
     Object.keys(remoteVel).forEach((k) => delete remoteVel[k]);
-    bullets = []; effects = []; debris = []; scorches = []; lasers = []; treads = []; obsMeshes.length = 0;
+    bullets = []; effects = []; debris = []; scorches = []; lasers = []; treads = [];
+    obsMeshes.length = 0; barrelMeshes.length = 0;
     fireHeld = false; hasMouse = false; shake = 0;
   }
 
@@ -1298,6 +1479,16 @@ export function mountTankWars(container, ctx) {
     update(ref(db, `${path}/tanks/${me_()}`), { x: me.x, z: me.z, a: me.a, ha });
   }
 
+  function triggerBarrelExplosion(idx, attacker = me_()) {
+    const key = `b${idx}`;
+    if (explodedBarrels.has(key) || state.destroyedBarrels?.[key]) return;
+    const br = BARRELS[state.mapId]?.[idx];
+    if (!br) return;
+    explodedBarrels.add(key);
+    set(ref(db, `${path}/destroyedBarrels/${key}`), true);
+    send({ kind: "barrel", idx, x: br.x, z: br.z, owner: attacker });
+  }
+
   function fire() {
     if (!alive() || Date.now() - lastShot < FIRE_CD) return;
     lastShot = Date.now(); stats.shots++; pushPose(true);
@@ -1313,6 +1504,14 @@ export function mountTankWars(container, ctx) {
     } else if (k === "stealth") {
       const invUntil = serverNow() + 3000; me.inv = invUntil;
       update(ref(db, `${path}/tanks/${me_()}`), { inv: invUntil });
+    } else if (k === "shield") {
+      const shieldUntil = serverNow() + SHIELD_MS; me.shield = shieldUntil;
+      update(ref(db, `${path}/tanks/${me_()}`), { shield: shieldUntil });
+    } else if (k === "mine") {
+      // Đặt mìn vĩnh viễn tại vị trí hiện tại; sẽ kích hoạt khi người đặt rời đi
+      push(ref(db, `${path}/mines`), {
+        x: me.x, z: me.z, owner: me_(), armed: false, triggered: false, placedAt: serverNow(),
+      });
     } else pushPose(true);
     send({ kind: k, x: me.x, z: me.z, a: me.a });
   }
@@ -1329,11 +1528,19 @@ export function mountTankWars(container, ctx) {
     banner(killer && killer !== k ? `${nameOf(killer)} đã hạ gục ${nameOf(k)}!` : `${nameOf(k)} đã bị tiêu diệt!`, "alert");
   }
 
-  function hurt(dmg, attacker = null) {
-    if (!me || me.hp <= 0) return;
+  function hurt(dmg, attacker = null, extraPayload = null) {
+    if (!me || me.hp <= 0) return false;
+    const sNow = serverNow();
+    // Lá chắn chặn toàn bộ mọi loại sát thương trong 3 giây
+    if (me.shield > sNow) {
+      SFX.block();
+      spawnRing(me.x, me.z, 0x60a5fa, 3.6, 0.32, 0.2);
+      spawnFloat(me.x, me.z, "ĐÃ CHẶN!", "#93c5fd", 2.35);
+      return false;
+    }
     const before = me.hp;
     me.hp = Math.max(0, me.hp - dmg); me.hpRev = (me.hpRev || 0) + 1;
-    const payload = { hp: me.hp, hpRev: me.hpRev };
+    const payload = { hp: me.hp, hpRev: me.hpRev, ...(extraPayload || {}) };
     if (attacker) payload.lastBy = attacker;
     if (me.hp <= 0) me.lastBy = attacker || me.lastBy;
     update(ref(db, `${path}/tanks/${me_()}`), payload);
@@ -1347,6 +1554,7 @@ export function mountTankWars(container, ctx) {
     }
     if (me.hp <= 0) triggerDeathFX(me_(), me);
     else if (before >= 40 && me.hp < 40) { tone(980, 0.22, "sawtooth", 0.09, 520); banner("Cảnh báo! Máu thấp (-10% tốc độ)", "danger"); }
+    return true;
   }
 
   function makeBulletMesh(kind, isMissile) {
@@ -1355,7 +1563,6 @@ export function mountTankWars(container, ctx) {
       mkMesh(new T.CylinderGeometry(0.2, 0.25, 1.25, 8), 0xf8fafc, 0, 0, 0, m, false).rotation.z = Math.PI / 2;
       mkMesh(new T.ConeGeometry(0.25, 0.52, 8), 0xff2244, 0.78, 0, 0, m, false).rotation.z = -Math.PI / 2;
       mkMesh(new T.BoxGeometry(0.36, 0.62, 0.1), 0x991b1b, -0.45, 0, 0, m, false);
-      // Vệt lửa đuôi tên lửa rõ nét
       const flame = mkMesh(new T.ConeGeometry(0.26, 1.25, 8), 0xfb7185, -1.18, 0, 0, m, false);
       flame.rotation.z = Math.PI / 2;
 
@@ -1371,14 +1578,14 @@ export function mountTankWars(container, ctx) {
       return m;
     }
     const g = new T.Group();
-    const coreCol = kind === "ap" ? 0xffedd5 : kind === "smg" ? 0xfef08a : 0xffffff;
-    const haloCol = kind === "ap" ? 0xf97316 : kind === "smg" ? 0xeab308 : 0x38bdf8;
-    const sc = kind === "ap" ? 1.65 : kind === "smg" ? 1.05 : 1.28;
-    const halo = new T.Mesh(shared.geos.sphSm, new T.MeshBasicMaterial({ color: haloCol, transparent: true, opacity: 0.88, depthWrite: false }));
+    const isBounce = kind === "bounce";
+    const coreCol = kind === "ap" ? 0xffedd5 : kind === "smg" ? 0xfef08a : isBounce ? 0xf5d0fe : 0xffffff;
+    const haloCol = kind === "ap" ? 0xf97316 : kind === "smg" ? 0xeab308 : isBounce ? 0xc084fc : 0x38bdf8;
+    const sc = kind === "ap" ? 1.65 : kind === "smg" ? 1.05 : isBounce ? 1.38 : 1.28;
+    const halo = new T.Mesh(shared.geos.sphSm, new T.MeshBasicMaterial({ color: haloCol, transparent: true, opacity: 0.9, depthWrite: false }));
     halo.scale.set(sc * 2.5, sc * 1.45, sc * 1.45);
     const core = new T.Mesh(shared.geos.sphSm, new T.MeshBasicMaterial({ color: coreCol, depthWrite: false }));
     core.scale.set(sc * 1.85, sc * 1.0, sc * 1.0);
-    // Đuôi tia sáng kéo dài giúp dễ nhìn trên mọi nền map
     const tailGeo = new T.CylinderGeometry(0.08 * sc, 0.24 * sc, 1.8 * sc, 6);
     tailGeo.rotateZ(Math.PI / 2);
     const tail = new T.Mesh(tailGeo, new T.MeshBasicMaterial({ color: haloCol, transparent: true, opacity: 0.65, depthWrite: false }));
@@ -1397,20 +1604,99 @@ export function mountTankWars(container, ctx) {
     scene.add(m);
     bullets.push({
       owner, kind, target, wasMissile: !!target, lostLock: false, falling: false, m, a, delay,
-      life: target ? MISSILE_MAX_LIFE : 2.5, trailT: 0, sx: x, sz: z, started: delay <= 0, ...spec,
+      life: target ? MISSILE_MAX_LIFE : (spec.life || 2.5), trailT: 0, sx: x, sz: z, started: delay <= 0, ...spec,
     });
   }
 
   function handleEvent(e) {
     const { s, kind, x, z, a } = e;
-    if (kind !== "smg") SFX[kind]?.();
+    const sNow = serverNow();
+    if (kind !== "smg" && kind !== "barrel" && kind !== "mineBoom") SFX[kind]?.();
     const sv = meshes[s];
-    if (sv && kind !== "smg") sv.recoil = kind === "ap" || kind === "rail" ? 0.5 : 0.34;
-    if (kind !== "shell" && kind !== "repair") banner(`${nameOf(s)} kích hoạt ${SKILLS[kind].name}!`, "alert");
+    if (sv && kind !== "smg" && kind !== "barrel" && kind !== "mineBoom" && kind !== "mine" && kind !== "shield") {
+      sv.recoil = kind === "ap" || kind === "rail" ? 0.5 : 0.34;
+    }
+    if (kind !== "shell" && kind !== "repair" && kind !== "barrel" && kind !== "mineBoom" && SKILLS[kind]) {
+      banner(`${nameOf(s)} kích hoạt ${SKILLS[kind].name}!`, "alert");
+    }
 
-    if (kind === "shell" || kind === "ap") {
+    if (kind === "barrel") {
+      const owner = e.owner || s;
+      explodedBarrels.add(`b${e.idx}`);
+      SFX.boom();
+      addShake(0.65);
+      puff(x, z, 3.0, 0xf97316, 1.05, 0.65, 2.2);
+      puff(x, z, 2.2, 0xfde047, 1.35, 0.48, 2.8);
+      spawnRing(x, z, 0xef4444, BARREL_BLAST_R * 2.0, 0.52);
+      burstDebris(x, z, 0xdc2626, 12, 8.2, 0.9);
+      addScorch(x, z, 4.2);
+      Object.entries(tanks).forEach(([k, t]) => {
+        if (t.hp <= 0) return;
+        if (Math.hypot(t.x - x, t.z - z) <= BARREL_BLAST_R) {
+          if (k === me_() && me) {
+            hurt(BARREL_DMG, owner);
+          } else if (!(t.shield > sNow)) {
+            if (meshes[k]) meshes[k].flashT = 0.16;
+            spawnFloat(t.x, t.z, `-${BARREL_DMG} 💥`, "#fb923c");
+            if (owner === me_()) { stats.hits++; stats.dmg += BARREL_DMG; }
+          } else {
+            spawnFloat(t.x, t.z, "ĐÃ CHẶN!", "#93c5fd");
+          }
+        }
+      });
+      // Nổ dây chuyền các thùng nhiên liệu cạnh nhau (chỉ máy kích nổ gửi)
+      if (owner === me_()) {
+        (BARRELS[state.mapId] || []).forEach((br, j) => {
+          if (j !== e.idx && !explodedBarrels.has(`b${j}`) && !state.destroyedBarrels?.[`b${j}`] &&
+              Math.hypot(br.x - x, br.z - z) <= BARREL_BLAST_R) {
+            setTimeout(() => triggerBarrelExplosion(j, owner), 110);
+          }
+        });
+      }
+      return;
+    }
+
+    if (kind === "mineBoom") {
+      const owner = e.owner || s;
+      SFX.boom();
+      addShake(0.55);
+      puff(x, z, 2.5, 0xef4444, 0.9, 0.58, 2.0);
+      spawnRing(x, z, 0xef4444, 5.2, 0.48);
+      burstDebris(x, z, 0x334155, 9, 7.0, 0.5);
+      addScorch(x, z, 3.0);
+      banner(`${nameOf(e.victim || s)} dẫm phải mìn chống tăng!`, "danger");
+      if (e.victim === me_() && me && me.hp > 0) {
+        const rootUntil = sNow + MINE_ROOT_MS;
+        me.rootUntil = rootUntil;
+        update(ref(db, `${path}/tanks/${me_()}`), { rootUntil });
+        hurt(MINE_DMG, owner);
+        spawnFloat(me.x, me.z, "KHÓA CHÂN 10s!", "#fca5a5", 2.55);
+      } else if (e.victim && tanks[e.victim] && tanks[e.victim].hp > 0) {
+        const vt = tanks[e.victim];
+        if (!(vt.shield > sNow)) {
+          if (meshes[e.victim]) meshes[e.victim].flashT = 0.16;
+          spawnFloat(vt.x, vt.z, `-${MINE_DMG} ⛓`, "#f87171");
+          if (owner === me_() && e.victim !== me_()) { stats.hits++; stats.dmg += MINE_DMG; }
+        }
+      }
+      return;
+    }
+
+    if (kind === "mine") {
+      spawnRing(x, z, 0xf59e0b, 2.8, 0.42, 0.1);
+      if (s === me_()) spawnFloat(x, z, "ĐÃ ĐẶT MÌN!", "#fde047", 2.35);
+      return;
+    }
+
+    if (kind === "shield") {
+      spawnRing(x, z, 0x60a5fa, 4.2, 0.5, 0.14);
+      if (s === me_()) spawnFloat(x, z, "LÁ CHẮN 3s", "#93c5fd", 2.35);
+      return;
+    }
+
+    if (kind === "shell" || kind === "ap" || kind === "bounce") {
       const mx = x + Math.cos(a) * 1.9, mz = z + Math.sin(a) * 1.9;
-      puff(mx, mz, kind === "ap" ? 1.65 : 1.05, kind === "ap" ? 0xf97316 : 0xfef08a, 1.08, 0.2, 0.4);
+      puff(mx, mz, kind === "ap" ? 1.65 : 1.05, kind === "ap" ? 0xf97316 : kind === "bounce" ? 0xc084fc : 0xfef08a, 1.08, 0.2, 0.4);
       if (s === me_()) addShake(kind === "ap" ? 0.28 : 0.07);
     }
 
@@ -1437,15 +1723,28 @@ export function mountTankWars(container, ctx) {
       spawnLaser(mx, mz, edge.x, edge.z);
       for (let d = 2; d < edge.len; d += 4.8) puff(mx + Math.cos(a) * d, mz + Math.sin(a) * d, 0.9, 0x67e8f9, 1.08, 0.26, 0.5);
       addShake(0.46);
+      // Tia điện từ cũng kích nổ thùng nhiên liệu trên đường đi
+      if (s === me_()) {
+        (BARRELS[state.mapId] || []).forEach((br, idx) => {
+          if (!state.destroyedBarrels?.[`b${idx}`] && pointToSegDist(br.x, br.z, mx, mz, edge.x, edge.z) < br.r + 0.45) {
+            triggerBarrelExplosion(idx, s);
+          }
+        });
+      }
       Object.entries(tanks).forEach(([k, t]) => {
         if (k === s || t.hp <= 0) return;
         const dx = t.x - mx, dz = t.z - mz;
         if (dx * Math.cos(a) + dz * Math.sin(a) > -0.2 && pointToSegDist(t.x, t.z, mx, mz, edge.x, edge.z) < 1.38) {
           puff(t.x, t.z, 1.55, 0x22d3ee, 1.1, 0.35, 1.4); SFX.hit();
-          if (meshes[k]) meshes[k].flashT = 0.2;
-          if (s === me_()) { stats.hits++; stats.dmg += SKILLS.rail.dmg; }
-          if (k === me_() && me) hurt(SKILLS.rail.dmg, s);
-          else spawnFloat(t.x, t.z, `-${SKILLS.rail.dmg} ⚡`, "#67e8f9");
+          if (k === me_() && me) {
+            hurt(SKILLS.rail.dmg, s);
+          } else if (!(t.shield > sNow)) {
+            if (meshes[k]) meshes[k].flashT = 0.2;
+            if (s === me_()) { stats.hits++; stats.dmg += SKILLS.rail.dmg; }
+            spawnFloat(t.x, t.z, `-${SKILLS.rail.dmg} ⚡`, "#67e8f9");
+          } else {
+            spawnFloat(t.x, t.z, "ĐÃ CHẶN!", "#93c5fd");
+          }
         }
       });
     } else {
@@ -1465,6 +1764,7 @@ export function mountTankWars(container, ctx) {
   function stepBullets(dt) {
     const sNow = serverNow();
     const lockedTargets = new Set();
+    const brList = BARRELS[state.mapId] || [];
 
     bullets = bullets.filter((b) => {
       if (b.delay > 0) { b.delay -= dt; if (b.delay > 0) return true; }
@@ -1486,22 +1786,38 @@ export function mountTankWars(container, ctx) {
           const hitObs = OBS[state.mapId].findIndex((o, j) => !state.destroyedObs?.[`o${j}`] && segHitsObs(b.sx, b.sz, p.x, p.z, o, 0.1));
           if (hitObs >= 0) {
             const o = OBS[state.mapId][hitObs];
-            if (b.kind === "ap") {
-              SFX.shatter(); addShake(0.3); burstDebris(o.x, o.z, MAPS[state.mapId].obs, 10, 7.2, 1.0);
-              addScorch(o.x, o.z, o.shape === "box" ? Math.max(o.hw, o.hh) * 1.4 : o.r * 1.45);
-              if (b.owner === me_()) set(ref(db, `${path}/destroyedObs/o${hitObs}`), true);
-            } else { SFX.ricochet(); burstDebris(p.x, p.z, MAPS[state.mapId].obs, 3, 3.6, 0.9); }
-            puff(p.x, p.z, 1.05, 0xfb923c, 1.05, 0.3, 1.2);
+            if (b.kind === "bounce") {
+              const ref = reflectOnObs(p.x, p.z, Math.cos(b.a), Math.sin(b.a), o, 0.12);
+              p.x = ref.x; p.z = ref.z; b.a = Math.atan2(ref.dz, ref.dx); b.m.rotation.y = -b.a;
+              SFX.ricochet();
+            } else {
+              if (b.kind === "ap") {
+                SFX.shatter(); addShake(0.3); burstDebris(o.x, o.z, MAPS[state.mapId].obs, 10, 7.2, 1.0);
+                addScorch(o.x, o.z, o.shape === "box" ? Math.max(o.hw, o.hh) * 1.4 : o.r * 1.45);
+                if (b.owner === me_()) set(ref(db, `${path}/destroyedObs/o${hitObs}`), true);
+              } else { SFX.ricochet(); burstDebris(p.x, p.z, MAPS[state.mapId].obs, 3, 3.6, 0.9); }
+              puff(p.x, p.z, 1.05, 0xfb923c, 1.05, 0.3, 1.2);
+              disposeBulletMesh(b); return false;
+            }
+          }
+          const pbBr = brList.findIndex((br, j) => !state.destroyedBarrels?.[`b${j}`] && pointToSegDist(br.x, br.z, b.sx, b.sz, p.x, p.z) <= br.r + 0.15);
+          if (pbBr >= 0) {
+            if (b.owner === me_()) triggerBarrelExplosion(pbBr, b.owner);
             disposeBulletMesh(b); return false;
           }
           const pbHit = Object.entries(tanks).find(([k, t]) => k !== b.owner && t.hp > 0 && pointToSegDist(t.x, t.z, b.sx, b.sz, p.x, p.z) < 1.24);
           if (pbHit) {
             const [hk, ht] = pbHit; SFX.hit();
-            if (meshes[hk]) meshes[hk].flashT = 0.14;
-            burstDebris(p.x, p.z, b.kind === "ap" ? 0xf97316 : 0xfde047, 5, 5, 1.05);
-            if (b.owner === me_()) { stats.hits++; stats.dmg += b.dmg; }
-            if (hk === me_() && me) hurt(b.dmg, b.owner);
-            else spawnFloat(ht.x, ht.z, `-${b.dmg}`, b.kind === "ap" ? "#fb923c" : "#fde047");
+            if (hk === me_() && me) {
+              hurt(b.dmg, b.owner);
+            } else if (!(ht.shield > sNow)) {
+              if (meshes[hk]) meshes[hk].flashT = 0.14;
+              if (b.owner === me_()) { stats.hits++; stats.dmg += b.dmg; }
+              spawnFloat(ht.x, ht.z, `-${b.dmg}`, b.kind === "ap" ? "#fb923c" : b.kind === "bounce" ? "#d8b4fe" : "#fde047");
+            } else {
+              spawnFloat(ht.x, ht.z, "ĐÃ CHẶN!", "#93c5fd");
+            }
+            burstDebris(p.x, p.z, b.kind === "ap" ? 0xf97316 : b.kind === "bounce" ? 0xc084fc : 0xfde047, 5, 5, 1.05);
             puff(p.x, p.z, 1.15, 0xfb923c, 1.08, 0.3, 1.2);
             disposeBulletMesh(b); return false;
           }
@@ -1536,9 +1852,9 @@ export function mountTankWars(container, ctx) {
           b.trailT = 0.05;
           puff(p.x, p.z, 0.85, Math.random() < 0.48 ? 0xfacc15 : 0x334155, p.y, 0.48, 1.15);
         } else {
-          b.trailT = b.wasMissile ? 0.045 : b.kind === "ap" ? 0.035 : 0.055;
+          b.trailT = b.wasMissile ? 0.045 : b.kind === "ap" ? 0.035 : b.kind === "bounce" ? 0.05 : 0.055;
           puff(p.x, p.z, b.wasMissile ? 0.62 : b.kind === "ap" ? 0.58 : 0.34,
-            b.wasMissile ? 0xfb7185 : b.kind === "ap" ? 0xfb923c : 0x7dd3fc, p.y, 0.28, 0.45);
+            b.wasMissile ? 0xfb7185 : b.kind === "ap" ? 0xfb923c : b.kind === "bounce" ? 0xc084fc : 0x7dd3fc, p.y, 0.28, 0.45);
         }
       }
 
@@ -1547,15 +1863,45 @@ export function mountTankWars(container, ctx) {
       for (let i = 0; i < steps && !gone; i++) {
         p.x += Math.cos(b.a) * b.speed * dt / steps;
         p.z += Math.sin(b.a) * b.speed * dt / steps;
+
+        // Xử lý va chạm biên sân cho đạn nảy vs đạn thường
+        if (b.kind === "bounce") {
+          let bounced = false;
+          let dx = Math.cos(b.a), dz = Math.sin(b.a);
+          if (p.x <= -W + 0.22) { p.x = -W + 0.24; dx = Math.abs(dx); bounced = true; }
+          else if (p.x >= W - 0.22) { p.x = W - 0.24; dx = -Math.abs(dx); bounced = true; }
+          if (p.z <= -H + 0.22) { p.z = -H + 0.24; dz = Math.abs(dz); bounced = true; }
+          else if (p.z >= H - 0.22) { p.z = H - 0.24; dz = -Math.abs(dz); bounced = true; }
+          if (bounced) {
+            b.a = Math.atan2(dz, dx); b.m.rotation.y = -b.a;
+            SFX.ricochet(); puff(p.x, p.z, 0.55, 0xd8b4fe, p.y, 0.2, 0.4);
+          }
+        }
+
+        // Va chạm thùng nhiên liệu nổ
+        const brIdx = brList.findIndex((br, j) => !state.destroyedBarrels?.[`b${j}`] && Math.hypot(p.x - br.x, p.z - br.z) <= br.r + 0.14);
+        if (brIdx >= 0) {
+          gone = true;
+          if (b.owner === me_() || (b.wasMissile && b.falling)) triggerBarrelExplosion(brIdx, b.owner);
+          break;
+        }
+
         if (!b.wasMissile) {
-          const n = OBS[state.mapId].findIndex((o, j) => !state.destroyedObs?.[`o${j}`] && pointInObs(p.x, p.z, o, 0.08));
+          const n = OBS[state.mapId].findIndex((o, j) => !state.destroyedObs?.[`o${j}`] && pointInObs(p.x, p.z, o, 0.12));
           if (n >= 0) {
-            gone = true; const o = OBS[state.mapId][n];
-            if (b.kind === "ap") {
-              SFX.shatter(); addShake(0.32); burstDebris(o.x, o.z, MAPS[state.mapId].obs, 12, 7.6, 1.0);
-              addScorch(o.x, o.z, o.shape === "box" ? Math.max(o.hw, o.hh) * 1.4 : o.r * 1.45);
-              if (b.owner === me_()) set(ref(db, `${path}/destroyedObs/o${n}`), true);
-            } else { SFX.ricochet(); burstDebris(p.x, p.z, MAPS[state.mapId].obs, 3, 3.8, 0.85); }
+            const o = OBS[state.mapId][n];
+            if (b.kind === "bounce") {
+              const ref = reflectOnObs(p.x, p.z, Math.cos(b.a), Math.sin(b.a), o, 0.14);
+              p.x = ref.x; p.z = ref.z; b.a = Math.atan2(ref.dz, ref.dx); b.m.rotation.y = -b.a;
+              SFX.ricochet(); puff(p.x, p.z, 0.55, 0xd8b4fe, p.y, 0.2, 0.4);
+            } else {
+              gone = true;
+              if (b.kind === "ap") {
+                SFX.shatter(); addShake(0.32); burstDebris(o.x, o.z, MAPS[state.mapId].obs, 12, 7.6, 1.0);
+                addScorch(o.x, o.z, o.shape === "box" ? Math.max(o.hw, o.hh) * 1.4 : o.r * 1.45);
+                if (b.owner === me_()) set(ref(db, `${path}/destroyedObs/o${n}`), true);
+              } else { SFX.ricochet(); burstDebris(p.x, p.z, MAPS[state.mapId].obs, 3, 3.8, 0.85); }
+            }
           }
         }
         const hit = Object.entries(tanks).find(([k, t]) => {
@@ -1565,19 +1911,24 @@ export function mountTankWars(container, ctx) {
         });
         if (hit) {
           gone = true; SFX.hit(); const [hk, ht] = hit;
-          if (meshes[hk]) meshes[hk].flashT = 0.14;
-          burstDebris(p.x, p.z, b.kind === "ap" ? 0xf97316 : 0xfde047, 5, 5, 1.05);
-          if (b.owner === me_()) { stats.hits++; stats.dmg += b.dmg; }
-          if (hk === me_() && me) hurt(b.dmg, b.owner);
-          else spawnFloat(ht.x, ht.z, `-${b.dmg}`, b.kind === "ap" || b.wasMissile ? "#fb923c" : "#fde047");
+          if (hk === me_() && me) {
+            hurt(b.dmg, b.owner);
+          } else if (!(ht.shield > sNow)) {
+            if (meshes[hk]) meshes[hk].flashT = 0.14;
+            if (b.owner === me_()) { stats.hits++; stats.dmg += b.dmg; }
+            spawnFloat(ht.x, ht.z, `-${b.dmg}`, b.kind === "ap" || b.wasMissile ? "#fb923c" : b.kind === "bounce" ? "#d8b4fe" : "#fde047");
+          } else {
+            spawnFloat(ht.x, ht.z, "ĐÃ CHẶN!", "#93c5fd");
+          }
+          burstDebris(p.x, p.z, b.kind === "ap" ? 0xf97316 : b.kind === "bounce" ? 0xc084fc : 0xfde047, 5, 5, 1.05);
         }
       }
       b.life -= dt;
-      if (b.life <= 0 || Math.abs(p.x) > W + 0.5 || Math.abs(p.z) > H + 0.5) gone = true;
+      if (b.life <= 0 || (b.kind !== "bounce" && (Math.abs(p.x) > W + 0.5 || Math.abs(p.z) > H + 0.5))) gone = true;
       if (gone) {
         const autoDrop = b.wasMissile && b.falling && b.life <= 0;
         puff(p.x, p.z, autoDrop ? 2.2 : b.kind === "ap" || b.wasMissile ? 1.85 : 0.95,
-          autoDrop ? 0xfacc15 : b.wasMissile ? 0xf43f5e : 0xfb923c, p.y, autoDrop ? 0.48 : 0.36, 1.6);
+          autoDrop ? 0xfacc15 : b.wasMissile ? 0xf43f5e : b.kind === "bounce" ? 0xc084fc : 0xfb923c, p.y, autoDrop ? 0.48 : 0.36, 1.6);
         if (b.kind === "ap" || b.wasMissile) {
           spawnRing(p.x, p.z, autoDrop ? 0xfacc15 : b.wasMissile ? 0xfb7185 : 0xfb923c, autoDrop ? 4.4 : 3.8, 0.38);
           addScorch(p.x, p.z, autoDrop ? 2.4 : 2.0);
@@ -1595,36 +1946,66 @@ export function mountTankWars(container, ctx) {
 
   function moveSelf(dt) {
     if (!alive()) return;
+    const sNow = serverNow();
+    const rooted = me.rootUntil > sNow;
     const x = joy.x + (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
     const z = joy.y + (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
     const len = Math.hypot(x, z);
     if (len > 0.14) {
-      const moveA = Math.atan2(z, x); me.ha = moveA;
+      const moveA = Math.atan2(z, x);
       if (aimMode === "move") me.a = moveA;
-      const sp = (me.hp < 40 ? SPEED_LOW : SPEED_BASE) * dt / Math.max(1, len);
-      me.x = clamp(me.x + x * sp, -W + TANK_R + 0.08, W - TANK_R - 0.08);
-      me.z = clamp(me.z + z * sp, -H + TANK_R + 0.08, H - TANK_R - 0.08);
+      if (!rooted) {
+        me.ha = moveA;
+        const sp = (me.hp < 40 ? SPEED_LOW : SPEED_BASE) * dt / Math.max(1, len);
+        me.x = clamp(me.x + x * sp, -W + TANK_R + 0.08, W - TANK_R - 0.08);
+        me.z = clamp(me.z + z * sp, -H + TANK_R + 0.08, H - TANK_R - 0.08);
 
-      OBS[state.mapId].forEach((o, i) => {
-        if (state.destroyedObs?.[`o${i}`]) return;
-        const pushed = pushOutOfObs(me.x, me.z, TANK_R, o);
-        if (pushed) { me.x = pushed.x; me.z = pushed.z; }
-      });
+        OBS[state.mapId].forEach((o, i) => {
+          if (state.destroyedObs?.[`o${i}`]) return;
+          const pushed = pushOutOfObs(me.x, me.z, TANK_R, o);
+          if (pushed) { me.x = pushed.x; me.z = pushed.z; }
+        });
 
-      const sNow = serverNow();
-      Object.entries(tanks).forEach(([k, t]) => {
-        if (k === me_() || t.hp <= 0 || t.inv > sNow) return;
-        const dx = me.x - t.x, dz = me.z - t.z, d = Math.hypot(dx, dz), min = TANK_R * 1.9;
-        if (d < min && d > 0.001) {
-          const push = (min - d) * 0.55;
-          me.x = clamp(me.x + (dx / d) * push, -W + TANK_R + 0.08, W - TANK_R - 0.08);
-          me.z = clamp(me.z + (dz / d) * push, -H + TANK_R + 0.08, H - TANK_R - 0.08);
-        }
-      });
+        // Chặn xe đi xuyên qua thùng nhiên liệu chưa nổ
+        (BARRELS[state.mapId] || []).forEach((br, i) => {
+          if (state.destroyedBarrels?.[`b${i}`]) return;
+          const pushed = pushOutOfObs(me.x, me.z, TANK_R, br);
+          if (pushed) { me.x = pushed.x; me.z = pushed.z; }
+        });
+
+        Object.entries(tanks).forEach(([k, t]) => {
+          if (k === me_() || t.hp <= 0 || t.inv > sNow) return;
+          const dx = me.x - t.x, dz = me.z - t.z, d = Math.hypot(dx, dz), min = TANK_R * 1.9;
+          if (d < min && d > 0.001) {
+            const push = (min - d) * 0.55;
+            me.x = clamp(me.x + (dx / d) * push, -W + TANK_R + 0.08, W - TANK_R - 0.08);
+            me.z = clamp(me.z + (dz / d) * push, -H + TANK_R + 0.08, H - TANK_R - 0.08);
+          }
+        });
+      }
     }
 
     if (aimMode === "mouse" && hasMouse) { projectMouseAim(); me.a = Math.atan2(mouseWorld.z - me.z, mouseWorld.x - me.x); }
     if (Date.now() - lastSend > 65) pushPose(false);
+
+    // Kiểm tra kích hoạt / dẫm mìn chống tăng
+    Object.entries(state.mines || {}).forEach(([mk, mn]) => {
+      if (!mn || mn.triggered || triggeredMines.has(mk)) return;
+      const dist = Math.hypot(me.x - mn.x, me.z - mn.z);
+      if (!mn.armed && mn.owner === me_() && dist > MINE_ARM_DIST) {
+        update(ref(db, `${path}/mines/${mk}`), { armed: true });
+        return;
+      }
+      if (mn.armed && dist <= MINE_TRIGGER_R) {
+        triggeredMines.add(mk);
+        const mr = ref(db, `${path}/mines/${mk}`);
+        runTransaction(mr, (cur) => (cur && !cur.triggered ? { ...cur, triggered: true } : undefined)).then((res) => {
+          if (!res.committed) return;
+          send({ kind: "mineBoom", x: mn.x, z: mn.z, owner: mn.owner, victim: me_() });
+          remove(mr);
+        });
+      }
+    });
 
     const found = Object.entries(state.crates || {}).find(([, c]) => !c.by && Math.hypot(me.x - c.x, me.z - c.z) < 1.65);
     if (!found) return;
@@ -1636,7 +2017,7 @@ export function mountTankWars(container, ctx) {
     runTransaction(r, (c) => (c === null ? null : c.by ? undefined : { ...c, by: who, byAt: serverNow() })).then((res) => {
       if (!res.committed || res.snapshot.val()?.by !== who) return;
       let roll = Math.random() * 100;
-      skill = Object.keys(SKILLS).find((k) => (roll -= SKILLS[k].rate) < 0) || "repair";
+      skill = Object.keys(SKILLS).find((k) => (roll -= SKILLS[k].rate) < 0) || "mine";
       stats.crates++;
       banner(`Đã nhận: ${SKILLS[skill].icon} ${SKILLS[skill].name}!`, "personal");
       spawnFloat(me.x, me.z, `${SKILLS[skill].icon} ${SKILLS[skill].name}`, SKILLS[skill].color, 2.4);
@@ -1657,6 +2038,18 @@ export function mountTankWars(container, ctx) {
       mmCtx.fillStyle = o.type === 1 ? map.mmTree : map.mmObs;
       if (o.shape === "box") mmCtx.fillRect(toX(o.x - o.hw), toY(o.z - o.hh), o.hw * 2 * sx, o.hh * 2 * sy);
       else { mmCtx.beginPath(); mmCtx.arc(toX(o.x), toY(o.z), Math.max(2, o.r * sx), 0, Math.PI * 2); mmCtx.fill(); }
+    });
+    // Thùng nhiên liệu nổ trên minimap
+    (BARRELS[state.mapId] || []).forEach((br, i) => {
+      if (state.destroyedBarrels?.[`b${i}`]) return;
+      mmCtx.fillStyle = "#ef4444";
+      mmCtx.beginPath(); mmCtx.arc(toX(br.x), toY(br.z), 2.3, 0, Math.PI * 2); mmCtx.fill();
+    });
+    // Mìn chống tăng trên minimap
+    Object.values(state.mines || {}).forEach((mn) => {
+      if (!mn || mn.triggered) return;
+      mmCtx.fillStyle = mn.armed ? "#dc2626" : "#f59e0b";
+      mmCtx.fillRect(toX(mn.x) - 1.7, toY(mn.z) - 1.7, 3.4, 3.4);
     });
     const pulse = 0.75 + Math.sin(performance.now() * 0.01) * 0.25;
     Object.values(state.crates || {}).forEach((c) => {
@@ -1690,6 +2083,26 @@ export function mountTankWars(container, ctx) {
     const { lockedOnMe, lockedTargets } = stepBullets(dt);
     updateCamera(dt, lastW, lastH);
     obsMeshes.forEach((m, i) => (m.visible = !state.destroyedObs?.[`o${i}`]));
+    barrelMeshes.forEach((m, i) => {
+      const intact = !state.destroyedBarrels?.[`b${i}`];
+      m.visible = intact;
+      if (intact && m.userData?.warnRing) {
+        m.userData.warnRing.material.opacity = 0.25 + 0.22 * Math.sin(now * 0.006 + i);
+      }
+    });
+
+    Object.entries(mineMeshes).forEach(([mk, mg]) => {
+      const mn = state.mines?.[mk];
+      if (!mn || mn.triggered) { mg.visible = false; return; }
+      mg.visible = true;
+      const ud = mg.userData;
+      const isArmed = !!mn.armed;
+      const pulse = 0.5 + 0.5 * Math.sin(now * (isArmed ? 0.016 : 0.006) + ud.phase);
+      ud.ledMat.color.setHex(isArmed ? 0xef4444 : 0xf59e0b);
+      ud.ringMat.color.setHex(isArmed ? 0xef4444 : 0xf59e0b);
+      ud.ringMat.opacity = isArmed ? 0.28 + pulse * 0.45 : 0.14 + pulse * 0.12;
+      ud.led.scale.setScalar(isArmed ? 0.9 + pulse * 0.45 : 0.85);
+    });
 
     if (ambientPts) {
       const pos = ambientPts.geometry.attributes.position.array, vel = ambientPts.userData.vel;
@@ -1750,6 +2163,14 @@ export function mountTankWars(container, ctx) {
       v.invRing.material.opacity = hidden && mine ? 0.58 + Math.sin(now * 0.012) * 0.2 : 0;
       if (hidden && mine) v.invRing.rotation.z += dt * 2.2;
 
+      const hasShield = t.shield > sNow && t.hp > 0;
+      v.shieldMesh.material.opacity = hasShield ? 0.28 + Math.sin(now * 0.018) * 0.1 : 0;
+      if (hasShield) v.shieldMesh.rotation.y += dt * 1.5;
+
+      const isRooted = t.rootUntil > sNow && t.hp > 0;
+      v.rootRing.material.opacity = isRooted ? 0.55 + Math.sin(now * 0.02) * 0.25 : 0;
+      if (isRooted) v.rootRing.rotation.z += dt * 1.4;
+
       const showLock = lockedTargets.has(k) && t.hp > 0 && !hidden;
       v.lockRing.material.opacity = showLock ? 0.68 + Math.sin(now * 0.024) * 0.3 : 0;
       if (showLock) { v.lockRing.rotation.z -= dt * 4.0; v.lockRing.scale.setScalar(3.95 + Math.sin(now * 0.022) * 0.38); }
@@ -1786,6 +2207,18 @@ export function mountTankWars(container, ctx) {
         }
       }
     });
+
+    // Tia ngắm laser đỏ mảnh trước nòng hỗ trợ bắn trên mobile (và khi điều khiển bằng phím/joystick)
+    const showRedLaser = alive() && (isMobileDevice() || aimMode === "move");
+    laserBeam.visible = laserDot.visible = showRedLaser;
+    if (showRedLaser) {
+      const mx = me.x + Math.cos(me.a) * 1.55, mz = me.z + Math.sin(me.a) * 1.55;
+      const hit = raycastSight(mx, mz, me.a, state.mapId, state.destroyedObs, state.destroyedBarrels);
+      laserBeam.position.set((mx + hit.x) / 2, 1.08, (mz + hit.z) / 2);
+      laserBeam.scale.set(Math.max(0.1, hit.len), 1, 1);
+      laserBeam.rotation.z = -me.a;
+      laserDot.position.set(hit.x, 1.08, hit.z);
+    }
 
     const showAim = aimMode === "mouse" && hasMouse && alive();
     aimLine.visible = reticleMesh.visible = showAim;
@@ -1829,6 +2262,8 @@ export function mountTankWars(container, ctx) {
     if (!dom) return;
     const t = tanks[me_()], hp = t?.hp ?? 0;
     const invLeft = t?.inv > sNow ? (t.inv - sNow) / 1000 : 0;
+    const shieldLeft = t?.shield > sNow ? (t.shield - sNow) / 1000 : 0;
+    const rootLeft = t?.rootUntil > sNow ? (t.rootUntil - sNow) / 1000 : 0;
     const cdFrac = clamp(1 - (Date.now() - lastShot) / FIRE_CD, 0, 1);
     dom.cdCircle.style.strokeDashoffset = `${238.76 * (1 - cdFrac)}`;
 
@@ -1837,7 +2272,7 @@ export function mountTankWars(container, ctx) {
       return { k, name: p.name, hp: thp, hidden, hex: slotHex(k) };
     });
     const livingCount = rosterArr.filter((r) => r.hp > 0).length;
-    const sig = `${hp}|${Math.ceil(invLeft * 10)}|${lockedOnMe ? 1 : 0}|${skill || ""}|${livingCount}|${rosterArr.map((r) => `${r.hp}${r.hidden ? "h" : ""}`).join(",")}`;
+    const sig = `${hp}|${Math.ceil(invLeft * 10)}|${Math.ceil(shieldLeft * 10)}|${Math.ceil(rootLeft * 10)}|${lockedOnMe ? 1 : 0}|${skill || ""}|${livingCount}|${rosterArr.map((r) => `${r.hp}${r.hidden ? "h" : ""}`).join(",")}`;
 
     if (hudSig !== sig) {
       hudSig = sig;
@@ -1847,10 +2282,14 @@ export function mountTankWars(container, ctx) {
       const badges = [];
       if (hp > 0 && hp < 40) badges.push(`<span class="tw-badge-warn">⚠ -10% tốc độ</span>`);
       if (invLeft > 0) badges.push(`<span class="tw-badge-stealth">👻 ${invLeft.toFixed(1)}s</span>`);
+      if (shieldLeft > 0) badges.push(`<span class="tw-badge-shield">🛡️ ${shieldLeft.toFixed(1)}s</span>`);
+      if (rootLeft > 0) badges.push(`<span class="tw-badge-root">⛓ ${rootLeft.toFixed(1)}s</span>`);
       if (lockedOnMe && hp > 0) badges.push(`<span class="tw-badge-lock">🚀 BỊ KHÓA!</span>`);
       dom.selfBadges.innerHTML = badges.join(""); dom.selfBadges.style.display = badges.length ? "" : "none";
       dom.stealthBar.style.display = invLeft > 0 ? "" : "none";
       if (invLeft > 0) dom.stealthFill.style.width = `${clamp(invLeft / 3 * 100, 0, 100)}%`;
+      dom.shieldBar.style.display = shieldLeft > 0 ? "" : "none";
+      if (shieldLeft > 0) dom.shieldFill.style.width = `${clamp(shieldLeft / 3 * 100, 0, 100)}%`;
       dom.aliveBox.textContent = `Còn sống: ${livingCount}/${rosterArr.length}`;
       dom.miniRoster.innerHTML = rosterArr.map((r) =>
         `<div class="tw-mini-pill ${r.hp <= 0 ? "dead" : ""}"><span class="tw-dot" style="background:${r.hex}"></span><span class="tw-mini-name">${escapeHtml(r.name)}</span><span class="tw-mini-hp">${r.hp <= 0 ? "KO" : r.hidden ? "???" : `${r.hp}`}</span></div>`
@@ -1895,7 +2334,7 @@ export function mountTankWars(container, ctx) {
     container.innerHTML = `<div class="tw-shell"><div class="tw-setup">
       <div class="tw-setup-head">
         <h2>⚔️ Tank Wars 3D</h2>
-        <p>Góc nhìn từ trên xuống · Chiến trường rộng 64×42 · Đấu tới chiếc xe cuối cùng</p>
+        <p>Góc nhìn từ trên xuống · Chiến trường rộng 64×42 · Thùng nổ & 9 kỹ năng hộp bí ẩn</p>
         <div class="tw-ctrl-pills">
           <span class="tw-ctrl-pill"><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> chạy</span>
           <span class="tw-ctrl-pill"><kbd>Chuột</kbd> ngắm & bắn</span>
@@ -1922,13 +2361,14 @@ export function mountTankWars(container, ctx) {
       if (!p || !SPAWNS[i]) return;
       const [x, z] = SPAWNS[i];
       participants[`s${i}`] = { name: p.name, pid: p.pid };
-      list[`s${i}`] = { x, z, a: x < 0 ? 0 : Math.PI, ha: x < 0 ? 0 : Math.PI, hp: 100, hpRev: 0 };
+      list[`s${i}`] = { x, z, a: x < 0 ? 0 : Math.PI, ha: x < 0 ? 0 : Math.PI, hp: 100, hpRev: 0, shield: 0, rootUntil: 0 };
     });
     if (Object.keys(list).length < 2) return ctx.showToast("Cần ít nhất 2 người chơi!", "warn");
     tryLockLandscape();
     update(ref(db, path), {
       phase: "playing", roundId: Date.now(), countdownStart: serverNow() + 3500,
-      participants, tanks: list, crates: null, events: null, destroyedObs: null, winnerSlot: null,
+      participants, tanks: list, crates: null, mines: null, events: null,
+      destroyedObs: null, destroyedBarrels: null, winnerSlot: null,
     });
   }
 
@@ -1947,6 +2387,7 @@ export function mountTankWars(container, ctx) {
     view = "game";
     if (round !== state.roundId || !arena) {
       round = state.roundId; seen = new Set(); deadAnnounced = new Set();
+      explodedBarrels = new Set(); triggeredMines = new Set();
       Object.keys(tanks).forEach((k) => delete tanks[k]); Object.keys(remoteVel).forEach((k) => delete remoteVel[k]);
       me = skill = null; crateClock = 0; repairGuardRev = 0; matchEndTs = 0; lastShot = 0;
       lastSentX = lastSentZ = lastSentA = lastSentHA = 999;
@@ -1980,9 +2421,30 @@ export function mountTankWars(container, ctx) {
         const sNow = serverNow();
         if (srv.inv > (me.inv || 0)) me.inv = srv.inv;
         else if ((me.inv || 0) <= sNow) me.inv = srv.inv || 0;
+        if (srv.shield > (me.shield || 0)) me.shield = srv.shield;
+        else if ((me.shield || 0) <= sNow) me.shield = srv.shield || 0;
+        if (srv.rootUntil > (me.rootUntil || 0)) me.rootUntil = srv.rootUntil;
+        else if ((me.rootUntil || 0) <= sNow) me.rootUntil = srv.rootUntil || 0;
       }
       tanks[me_()] = me;
     }
+
+    // Đồng bộ thùng nổ đã bị phá
+    Object.keys(state.destroyedBarrels || {}).forEach((bk) => explodedBarrels.add(bk));
+
+    // Đồng bộ mìn chống tăng
+    const mines = state.mines || {};
+    Object.entries(mines).forEach(([mk, mn]) => {
+      if (!mn || mn.triggered) return;
+      if (!mineMeshes[mk]) mineMeshes[mk] = buildMineMesh(mn);
+    });
+    Object.keys(mineMeshes).forEach((mk) => {
+      if (!mines[mk] || mines[mk].triggered) {
+        const g = mineMeshes[mk]; scene.remove(g);
+        g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+        delete mineMeshes[mk];
+      }
+    });
 
     const crates = state.crates || {};
     Object.entries(crates).forEach(([k, c]) => { if (!crateMeshes[k]) { crateMeshes[k] = buildCrateMesh(c); tone(1420, 0.18, "sine", 0.045, 980); } });
@@ -2010,6 +2472,7 @@ export function mountTankWars(container, ctx) {
     if (++crateClock < 12 || existingCrates.length >= 4) return;
     const x = Math.random() * (W * 2 - 8) - (W - 4), z = Math.random() * (H * 2 - 8) - (H - 4);
     const bad = OBS[state.mapId].some((o, i) => !state.destroyedObs?.[`o${i}`] && pointInObs(x, z, o, 1.6))
+      || (BARRELS[state.mapId] || []).some((br, i) => !state.destroyedBarrels?.[`b${i}`] && Math.hypot(x - br.x, z - br.z) < 2.2)
       || existingCrates.some((c) => Math.hypot(x - c.x, z - c.z) < 4.5)
       || Object.values(state.tanks || {}).some((t) => t.hp > 0 && Math.hypot(x - t.x, z - t.z) < 2.8);
     if (bad && ++crateCheckWarn < 10) return;
