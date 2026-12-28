@@ -1,5 +1,5 @@
 /**
- * games/fps/fps.js — Dead Zone: Đô Thị Hoang (Nâng cấp toàn diện Three.js + Firebase)
+ * games/fps/fps.js — Dead Zone: Đô Thị Hoang (Bản nâng cấp 120x120, Texture, Radar, Fix Bug)
  */
 import { db, ref, push, update, onValue, runTransaction, serverNow, SLOT_META, escapeHtml }
   from "../../js/firebase-config.js";
@@ -11,16 +11,15 @@ const MODES = {
   survival: ["Sinh Tồn", "1 mạng · vòng độc thu hẹp sau 90 giây"],
 };
 
-// Danh sách súng nổi tiếng FPS: recoil (độ giật camera), scope (hệ số zoom), color (màu súng 3D)
 const GUNS = {
-  glock:  { n: "Glock-18", dmg: 18, rate: 260, mag: 15, res: Infinity, pel: 1, spr: 0.012, recoil: 0.018, scope: 1, type: "pistol", color: 0x334155 },
-  mp5:    { n: "MP5",      dmg: 14, rate: 85,  mag: 30, res: 120,      pel: 1, spr: 0.032, recoil: 0.014, scope: 1, type: "main",   color: 0x1e293b },
-  spas12: { n: "SPAS-12",  dmg: 12, rate: 780, mag: 7,  res: 28,       pel: 8, spr: 0.085, recoil: 0.055, scope: 1, type: "main",   color: 0x475569 },
-  ak47:   { n: "AK-47",    dmg: 28, rate: 115, mag: 30, res: 120,      pel: 1, spr: 0.025, recoil: 0.032, scope: 1, type: "main",   color: 0x7c2d12 },
-  m4a1:   { n: "M4A1",     dmg: 23, rate: 95,  mag: 30, res: 120,      pel: 1, spr: 0.018, recoil: 0.020, scope: 2, type: "main",   color: 0x1f2937 },
-  scarh:  { n: "SCAR-H",   dmg: 32, rate: 135, mag: 25, res: 100,      pel: 1, spr: 0.016, recoil: 0.028, scope: 2, type: "main",   color: 0xb45309 },
-  m249:   { n: "M249",     dmg: 24, rate: 105, mag: 75, res: 150,      pel: 1, spr: 0.036, recoil: 0.026, scope: 1, type: "main",   color: 0x3f6212 },
-  awm:    { n: "AWM",      dmg: 95, rate: 1350,mag: 5,  res: 20,       pel: 1, spr: 0.001, recoil: 0.075, scope: 8, type: "main",   color: 0x14532d },
+  glock:  { n: "Glock-18", dmg: 18, rate: 250, mag: 15, res: Infinity, pel: 1, spr: 0.012, recoil: 0.018, scope: 1, type: "pistol", color: 0x334155 },
+  mp5:    { n: "MP5",      dmg: 14, rate: 82,  mag: 30, res: 120,      pel: 1, spr: 0.030, recoil: 0.013, scope: 1, type: "main",   color: 0x1e293b },
+  spas12: { n: "SPAS-12",  dmg: 12, rate: 760, mag: 7,  res: 28,       pel: 8, spr: 0.082, recoil: 0.052, scope: 1, type: "main",   color: 0x475569 },
+  ak47:   { n: "AK-47",    dmg: 28, rate: 112, mag: 30, res: 120,      pel: 1, spr: 0.024, recoil: 0.030, scope: 1, type: "main",   color: 0x7c2d12 },
+  m4a1:   { n: "M4A1",     dmg: 23, rate: 92,  mag: 30, res: 120,      pel: 1, spr: 0.017, recoil: 0.019, scope: 2, type: "main",   color: 0x1f2937 },
+  scarh:  { n: "SCAR-H",   dmg: 32, rate: 132, mag: 25, res: 100,      pel: 1, spr: 0.015, recoil: 0.026, scope: 2, type: "main",   color: 0xb45309 },
+  m249:   { n: "M249",     dmg: 24, rate: 100, mag: 75, res: 150,      pel: 1, spr: 0.034, recoil: 0.024, scope: 1, type: "main",   color: 0x3f6212 },
+  awm:    { n: "AWM",      dmg: 95, rate: 1320,mag: 5,  res: 20,       pel: 1, spr: 0.001, recoil: 0.072, scope: 8, type: "main",   color: 0x14532d },
 };
 
 const ITEMS = {
@@ -29,7 +28,6 @@ const ITEMS = {
   medkit:  { n: "Cứu thương", color: "#22c55e" },
 };
 
-// Icon SVG gọn nhẹ cho hotbar và nút nhặt đồ
 const ICONS = {
   glock: `<svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 8h15l2 2v2h-4l-1 4h-3l1-4H8l-1 5H4l1-5H3V8z"/></svg>`,
   mp5: `<svg viewBox="0 0 24 24"><path fill="currentColor" d="M2 9h16l4 1v2h-4l-1 4h-2l.5-4H11l-1 5H8l1-5H5l-1 3H2V9z"/></svg>`,
@@ -44,37 +42,47 @@ const ICONS = {
   medkit: `<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2" fill="currentColor"/><path fill="#fff" d="M11 9h2v3h3v2h-3v3h-2v-3H8v-2h3z"/></svg>`,
 };
 
-// Bản đồ mở rộng 96x96
-const HALF = 48;
-const CORNERS = [[-38, -38], [38, -38], [-38, 38], [38, 38]];
+// Bản đồ mở rộng 120x120
+const HALF = 60;
+const CORNERS = [[-48, -48], [48, -48], [-48, 48], [48, 48]];
 const CHESTS = [
   ...CORNERS.map(([x, z]) => ({ x: x * 0.72, z: z * 0.72, cd: 22, color: 0x9ca3af, guns: ["mp5", "spas12"], items: ["grenade", "medkit"] })),
-  ...[[0, -30], [0, 30], [-30, 0], [30, 0]].map(([x, z]) => ({ x, z, cd: 30, color: 0x3b82f6, guns: ["ak47", "m4a1", "scarh"], items: ["grenade", "smoke", "medkit"] })),
+  ...[[0, -38], [0, 38], [-38, 0], [38, 0]].map(([x, z]) => ({ x, z, cd: 30, color: 0x3b82f6, guns: ["ak47", "m4a1", "scarh"], items: ["grenade", "smoke", "medkit"] })),
   { x: 0, z: 0, cd: 40, color: 0xfacc15, guns: ["awm", "m249", "scarh"], items: ["grenade", "smoke", "medkit"] },
 ];
-// Công trình: [x, z, rộng, sâu, cao, màu]
+
+// [x, z, rộng, sâu, cao, màu, loại texture: "wall"|"container"|"crate"]
 const WALLS = [
-  // Tường bao
-  [0, -HALF, 97, 1.5, 6, 0x3f3f46], [0, HALF, 97, 1.5, 6, 0x3f3f46],
-  [-HALF, 0, 1.5, 97, 6, 0x3f3f46], [HALF, 0, 1.5, 97, 6, 0x3f3f46],
-  // Khu vực trung tâm
-  [-11, -10, 7, 1.5, 3, 0x78716c], [11, 10, 7, 1.5, 3, 0x78716c],
-  [-11, 10, 1.5, 7, 3, 0x78716c], [11, -10, 1.5, 7, 3, 0x78716c],
-  // Nhà và container lớn
-  [-24, -22, 10, 4, 4, 0xc2410c], [-29, -12, 4, 10, 4, 0x1d4ed8],
-  [24, -24, 11, 11, 7.5, 0x57534e], [-22, 24, 12, 4, 3.8, 0xb45309],
-  [22, 25, 14, 5, 4.5, 0x44403c], [28, 12, 4, 8, 3.5, 0x0e7490],
-  // Vật che chắn bổ sung
-  [0, -18, 8, 2, 2.2, 0xa8a29e], [0, 18, 8, 2, 2.2, 0xa8a29e],
-  [-18, 0, 2, 8, 2.2, 0xa8a29e], [18, 0, 2, 8, 2.2, 0xa8a29e],
-  [-36, 0, 4, 10, 3.5, 0x52525b], [36, 0, 4, 10, 3.5, 0x52525b],
-  [0, -37, 10, 3, 3.5, 0x52525b], [0, 37, 10, 3, 3.5, 0x52525b],
+  // Tường bao quanh 120x120
+  [0, -HALF, 122, 1.8, 7, 0x3f3f46, "wall"], [0, HALF, 122, 1.8, 7, 0x3f3f46, "wall"],
+  [-HALF, 0, 1.8, 122, 7, 0x3f3f46, "wall"], [HALF, 0, 1.8, 122, 7, 0x3f3f46, "wall"],
+  // Quảng trường trung tâm (4 góc che chắn)
+  [-12, -12, 8, 1.6, 3.2, 0x78716c, "wall"], [12, 12, 8, 1.6, 3.2, 0x78716c, "wall"],
+  [-12, 12, 1.6, 8, 3.2, 0x78716c, "wall"], [12, -12, 1.6, 8, 3.2, 0x78716c, "wall"],
+  // Container & tòa nhà 4 góc
+  [-28, -26, 12, 4.2, 4.2, 0xc2410c, "container"], [-34, -14, 4.2, 12, 4.2, 0x1d4ed8, "container"],
+  [28, -28, 13, 13, 9, 0x57534e, "wall"],
+  [-26, 28, 14, 4.2, 4.2, 0xb45309, "container"],
+  [28, 28, 16, 6, 5.5, 0x44403c, "wall"], [34, 14, 4.2, 10, 4.0, 0x0e7490, "container"],
+  // Nhà nhỏ khu mở rộng
+  [-46, -24, 9, 8, 6.5, 0x64748b, "wall"], [46, -24, 8, 10, 6.5, 0x52525b, "wall"],
+  [-46, 24, 10, 8, 6.5, 0x57534e, "wall"], [46, 24, 9, 9, 6.5, 0x475569, "wall"],
+  // Vật che chắn trên đường chính
+  [0, -22, 9, 2.2, 2.4, 0xa8a29e, "wall"], [0, 22, 9, 2.2, 2.4, 0xa8a29e, "wall"],
+  [-22, 0, 2.2, 9, 2.4, 0xa8a29e, "wall"], [22, 0, 2.2, 9, 2.4, 0xa8a29e, "wall"],
+  [-46, 0, 4.5, 11, 3.6, 0x52525b, "container"], [46, 0, 4.5, 11, 3.6, 0x52525b, "container"],
+  [0, -46, 11, 3.5, 3.6, 0x52525b, "container"], [0, 46, 11, 3.5, 3.6, 0x52525b, "container"],
+  // Thùng gỗ rải rác
+  [-16, -32, 2.4, 2.4, 2.2, 0x92400e, "crate"], [16, -32, 2.4, 2.4, 2.2, 0x92400e, "crate"],
+  [-16, 32, 2.4, 2.4, 2.2, 0x92400e, "crate"], [16, 32, 2.4, 2.4, 2.2, 0x92400e, "crate"],
+  [-32, -38, 2.4, 2.4, 2.2, 0x92400e, "crate"], [32, 38, 2.4, 2.4, 2.2, 0x92400e, "crate"],
 ];
 
 const CSS = `
 .fps-wrap{position:relative;height:min(82vh,760px);min-height:360px;border-radius:16px;overflow:hidden;background:#0f172a;color:#fff;touch-action:none;user-select:none;font-family:system-ui,sans-serif}
 .fps-wrap canvas{width:100%!important;height:100%!important;display:block}
-.fps-hud{position:absolute;pointer-events:none;background:#0f172acc;border:1px solid #334155;border-radius:10px;padding:6px 10px;font-weight:700;font-size:12px;line-height:1.35;white-space:pre}
+.fps-hud{position:absolute;pointer-events:none;background:rgba(15,23,42,.78);backdrop-filter:blur(4px);border:1px solid rgba(148,163,184,.35);border-radius:10px;padding:6px 10px;font-weight:700;font-size:12px;line-height:1.35;white-space:pre;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.fps-radar{position:absolute;top:10px;right:10px;width:96px;height:96px;border-radius:12px;background:rgba(2,6,23,.72);border:1.5px solid rgba(250,204,21,.55);pointer-events:none;overflow:hidden}
 .fps-cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:28px;height:28px;pointer-events:none;transition:transform .06s}
 .fps-cross i{position:absolute;background:#fff;box-shadow:0 0 3px #000}
 .fps-cross .h{height:2px;width:8px;top:13px}.fps-cross .v{width:2px;height:8px;left:13px}
@@ -87,22 +95,23 @@ const CSS = `
 .fps-scope-tag{position:absolute;top:58%;left:50%;transform:translateX(-50%);font-size:12px;font-weight:800;color:#facc15;text-shadow:0 1px 2px #000}
 .fps-damage{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 90px rgba(239,68,68,0);transition:box-shadow .12s}
 .fps-hotbar{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:5;max-width:96%;overflow:auto}
-.fps-slot{min-width:68px;background:#0f172ad9;border:2px solid #475569;border-radius:10px;padding:4px 6px;display:flex;flex-direction:column;align-items:center;cursor:pointer;color:#e2e8f0;font-size:10px;font-weight:700}
-.fps-slot.on{border-color:#facc15;background:#1e293be6;color:#fff}
+.fps-slot{min-width:68px;background:rgba(15,23,42,.82);border:2px solid #475569;border-radius:10px;padding:4px 6px;display:flex;flex-direction:column;align-items:center;cursor:pointer;color:#e2e8f0;font-size:10px;font-weight:700;transition:border-color .12s,transform .12s}
+.fps-slot.on{border-color:#facc15;background:rgba(30,41,59,.94);color:#fff;transform:translateY(-2px)}
 .fps-slot.empty{opacity:.45}
 .fps-slot svg{width:28px;height:20px}
-.fps-pickup{position:absolute;bottom:84px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:8px;background:#0f172ae6;border:2px solid #facc15;border-radius:12px;padding:6px 12px;cursor:pointer;z-index:6;font-weight:700;font-size:12px}
+.fps-pickup{position:absolute;bottom:86px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:8px;background:rgba(15,23,42,.92);border:2px solid #facc15;border-radius:12px;padding:6px 14px;cursor:pointer;z-index:6;font-weight:700;font-size:12px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
 .fps-pickup svg{width:30px;height:22px;color:#facc15}
 .fps-pickup.on{display:flex}
-.fps-joy{position:absolute;left:18px;bottom:78px;width:108px;height:108px;border-radius:50%;background:rgba(15,23,42,.38);border:2px solid rgba(255,255,255,.25);display:none;touch-action:none}
+.fps-joy{position:absolute;left:18px;bottom:80px;width:108px;height:108px;border-radius:50%;background:rgba(15,23,42,.38);border:2px solid rgba(255,255,255,.25);display:none;touch-action:none}
 .fps-joy-knob{position:absolute;left:34px;top:34px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.45)}
-.fps-touch{position:absolute;right:14px;bottom:76px;display:none;grid-template-columns:repeat(2,64px);gap:8px;touch-action:none}
+.fps-touch{position:absolute;right:14px;bottom:78px;display:none;grid-template-columns:repeat(2,64px);gap:8px;touch-action:none}
 .fps-tbtn{width:64px;height:52px;border-radius:14px;border:1.5px solid rgba(255,255,255,.35);background:rgba(15,23,42,.62);color:#fff;font:700 11px inherit;touch-action:none}
-.fps-tbtn.fire{background:rgba(220,38,38,.72);height:64px;grid-row:span 2;width:68px}
+.fps-tbtn.fire{background:rgba(220,38,38,.78);height:64px;grid-row:span 2;width:68px}
 .fps-tbtn:active{transform:scale(.94)}
 @media(pointer:coarse){.fps-joy,.fps-touch{display:grid}.fps-joy{display:block}}
-.fps-menu{position:absolute;inset:0;background:#020617e8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center;overflow:auto;z-index:20}
-.fps-btn{border:1px solid #64748b;background:#1e293b;color:#fff;border-radius:12px;padding:10px 16px;font:700 14px inherit;cursor:pointer}
+.fps-menu{position:absolute;inset:0;background:radial-gradient(circle at top,#1e293be6,#020617f5);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center;overflow:auto;z-index:20}
+.fps-btn{border:1px solid #64748b;background:#1e293b;color:#fff;border-radius:12px;padding:10px 16px;font:700 14px inherit;cursor:pointer;transition:transform .1s,border-color .15s}
+.fps-btn:hover{border-color:#94a3b8;transform:translateY(-1px)}
 .fps-btn.on{border-color:#facc15;background:#854d0e}
 .fps-heal{position:absolute;top:56%;left:50%;transform:translateX(-50%);background:#14532de6;border:1px solid #22c55e;border-radius:8px;padding:4px 12px;font-size:12px;font-weight:700;display:none}
 `;
@@ -115,11 +124,11 @@ export function mountFps(container, ctx) {
   const path = `rooms/${ctx.roomCode}/fps`;
   const myKey = `s${ctx.mySlot}`;
   const isMobile = matchMedia("(pointer:coarse)").matches;
-  let state = null, T, renderer, scene, camera, gunGroup, gunBody, scopeMesh, zone, ray, ac, raf, unsub, dead = false;
+  let state = null, T, renderer, scene, camera, gunGroup, gunBody, scopeMesh, muzzleFlash, zone, ray, ac, raf, unsub, dead = false;
   let me = null, round = null, menuHtml = "", lastT = 0, lastSend = 0, lastShot = 0, firing = false, nearC = 0;
-  let recoilPitch = 0, recoilKick = 0, hitTimer = 0, dmgFlash = 0, scoped = false, activeDrop = null;
+  let recoilPitch = 0, recoilKick = 0, hitTimer = 0, dmgFlash = 0, muzzleTimer = 0, walkBob = 0, scoped = false, activeDrop = null;
   let joyId = null, joyCx = 0, joyCy = 0, lookId = null, lookX = 0, lookY = 0;
-  const models = {}, walls = [], chests = [], drops = {}, fxList = [], keys = {}, seen = new Set();
+  const models = {}, walls = [], chests = [], drops = {}, fxList = [], tracers = [], keys = {}, seen = new Set();
   const move = { x: 0, z: 0 };
 
   container.innerHTML = `<style>${CSS}</style><div class="fps-wrap">
@@ -131,7 +140,8 @@ export function mountFps(container, ctx) {
     </div>
     <div class="fps-heal">Đang băng bó...</div>
     <div class="fps-hud" data-h="top" style="top:10px;left:10px"></div>
-    <div class="fps-hud" data-h="hp" style="top:10px;right:10px"></div>
+    <div class="fps-hud" data-h="hp" style="top:114px;right:10px"></div>
+    <canvas class="fps-radar" width="96" height="96"></canvas>
     <div class="fps-pickup" data-act="pickup"></div>
     <div class="fps-hotbar"></div>
     <div class="fps-joy"><div class="fps-joy-knob"></div></div>
@@ -149,6 +159,7 @@ export function mountFps(container, ctx) {
   const scopeEl = $(".fps-scope"), scopeTag = $(".fps-scope-tag"), dmgEl = $(".fps-damage");
   const hotbarEl = $(".fps-hotbar"), pickupEl = $(".fps-pickup"), healEl = $(".fps-heal");
   const joyEl = $(".fps-joy"), joyKnob = $(".fps-joy-knob");
+  const radarCtx = $(".fps-radar").getContext("2d");
 
   const isHost = () => ctx.getHostSlot() === ctx.mySlot;
   const team = (k) => +k.slice(1) % 2;
@@ -160,7 +171,6 @@ export function mountFps(container, ctx) {
   const send = (e) => push(ref(db, `${path}/events`), { ...e, s: myKey, ts: serverNow() });
   const save = (v) => update(ref(db, `${path}/players/${myKey}`), v);
 
-  // Tự động xoay ngang + fullscreen trên mobile
   async function lockLandscape() {
     if (!isMobile) return;
     try {
@@ -184,8 +194,44 @@ export function mountFps(container, ctx) {
     o.stop(t + dur);
   }
 
-  function box(w, h, d, color, x, y, z, parent = scene) {
-    const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshLambertMaterial({ color }));
+  // Tạo texture thủ tục bằng Canvas (nhẹ, không cần file ngoài)
+  function makeTex(kind) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d");
+    if (kind === "ground") {
+      g.fillStyle = "#6e6962"; g.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 650; i++) {
+        g.fillStyle = i % 2 ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.08)";
+        g.fillRect(Math.random() * 128, Math.random() * 128, 3, 3);
+      }
+    } else if (kind === "wall") {
+      g.fillStyle = "#ffffff"; g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = "rgba(0,0,0,0.16)"; g.lineWidth = 2;
+      for (let y = 0; y < 128; y += 32) {
+        g.beginPath(); g.moveTo(0, y); g.lineTo(128, y); g.stroke();
+        const off = (y / 32) % 2 ? 32 : 0;
+        for (let x = off; x < 128; x += 64) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke(); }
+      }
+    } else if (kind === "container") {
+      g.fillStyle = "#ffffff"; g.fillRect(0, 0, 128, 128);
+      for (let x = 0; x < 128; x += 12) {
+        g.fillStyle = "rgba(0,0,0,0.18)"; g.fillRect(x, 0, 4, 128);
+        g.fillStyle = "rgba(255,255,255,0.10)"; g.fillRect(x + 4, 0, 3, 128);
+      }
+    } else {
+      g.fillStyle = "#ffffff"; g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = "rgba(0,0,0,0.28)"; g.lineWidth = 8; g.strokeRect(4, 4, 120, 120);
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(128, 128); g.moveTo(128, 0); g.lineTo(0, 128); g.stroke();
+    }
+    const t = new T.CanvasTexture(c);
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    return t;
+  }
+
+  function box(w, h, d, color, x, y, z, parent = scene, tex = null) {
+    const mat = tex ? new T.MeshLambertMaterial({ color, map: tex }) : new T.MeshLambertMaterial({ color });
+    const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat);
     m.position.set(x, y, z);
     parent.add(m);
     return m;
@@ -196,36 +242,68 @@ export function mountFps(container, ctx) {
     renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.2 : 1.5));
     wrap.prepend(renderer.domElement);
     scene = new T.Scene();
-    scene.background = new T.Color(0xdeb08a);
-    scene.fog = new T.FogExp2(0xdeb08a, 0.009);
-    camera = new T.PerspectiveCamera(75, 1, 0.1, 220);
+    scene.background = new T.Color(0xdba87e);
+    scene.fog = new T.FogExp2(0xdba87e, 0.0075);
+    camera = new T.PerspectiveCamera(75, 1, 0.1, 260);
     camera.rotation.order = "YXZ";
-    scene.add(camera, new T.HemisphereLight(0xffffff, 0x6b6560, 1.8));
-    const sun = new T.DirectionalLight(0xffdfb0, 1.3);
-    sun.position.set(28, 42, 18);
+    scene.add(camera, new T.HemisphereLight(0xfff7ed, 0x57534e, 1.85));
+    const sun = new T.DirectionalLight(0xffdfb0, 1.35);
+    sun.position.set(38, 56, 26);
     scene.add(sun);
 
-    // Mặt đất + vạch đường
-    box(97, 1, 97, 0x807b74, 0, -0.5, 0);
-    box(96, 0.05, 8, 0x52525b, 0, 0.01, 0);
-    box(8, 0.05, 96, 0x52525b, 0, 0.01, 0);
-    WALLS.forEach(([x, z, w, d, h, c]) => walls.push(box(w, h, d, c, x, h / 2, z)));
-    CHESTS.forEach((c, i) => {
-      const m = box(1.3, 0.9, 0.9, c.color, c.x, 0.45, c.z);
-      if (i === CHESTS.length - 1) box(0.1, 9, 0.1, 0xfde047, 0, 4.8, 0, m);
-      chests.push(m);
+    const gTex = makeTex("ground"); gTex.repeat.set(14, 14);
+    const wTex = makeTex("wall"), cTex = makeTex("container"), crTex = makeTex("crate");
+
+    // Mặt đất 120x120 + đường phố chính + vạch kẻ đường
+    box(122, 1, 122, 0xffffff, 0, -0.5, 0, scene, gTex);
+    box(120, 0.06, 10, 0x3f3f46, 0, 0.01, 0);
+    box(10, 0.06, 120, 0x3f3f46, 0, 0.01, 0);
+    for (let i = -52; i <= 52; i += 8) {
+      if (Math.abs(i) < 6) continue;
+      box(3.5, 0.07, 0.35, 0xe5e7eb, i, 0.02, 0);
+      box(0.35, 0.07, 3.5, 0xe5e7eb, 0, 0.02, i);
+    }
+
+    // Cột đèn đường trang trí (không cản đường nhiều)
+    [[-6, -24], [6, -24], [-6, 24], [6, 24], [-24, -6], [24, -6], [-24, 6], [24, 6]].forEach(([x, z]) => {
+      box(0.25, 6, 0.25, 0x1e293b, x, 3, z);
+      box(0.8, 0.22, 0.8, 0xfef08a, x, 6, z);
     });
 
-    // Mô hình súng trên tay
+    WALLS.forEach(([x, z, w, d, h, c, kind]) => {
+      const tex = kind === "container" ? cTex : kind === "crate" ? crTex : wTex;
+      walls.push(box(w, h, d, c, x, h / 2, z, scene, tex));
+    });
+
+    CHESTS.forEach((c, i) => {
+      const g = new T.Group();
+      box(1.4, 0.9, 1.0, c.color, 0, 0.45, 0, g, crTex);
+      box(1.46, 0.14, 1.06, 0x1e293b, 0, 0.92, 0, g);
+      if (i === CHESTS.length - 1) box(0.14, 12, 0.14, 0xfde047, 0, 6.2, 0, g);
+      g.position.set(c.x, 0, c.z);
+      scene.add(g);
+      chests.push(g);
+    });
+
+    // Mô hình súng trên tay + chớp nòng
     gunGroup = new T.Group();
     gunBody = box(0.13, 0.16, 0.65, 0x334155, 0, 0, 0, gunGroup);
     scopeMesh = box(0.08, 0.08, 0.28, 0x0f172a, 0, 0.12, -0.05, gunGroup);
+    muzzleFlash = new T.Mesh(
+      new T.OctahedronGeometry(0.12, 0),
+      new T.MeshBasicMaterial({ color: 0xfde047 })
+    );
+    muzzleFlash.position.set(0, 0.02, -0.58);
+    muzzleFlash.visible = false;
+    gunGroup.add(muzzleFlash);
     scopeMesh.visible = false;
     gunGroup.position.set(0.28, -0.26, -0.55);
     camera.add(gunGroup);
 
-    zone = new T.Mesh(new T.CylinderGeometry(1, 1, 14, 40, 1, true),
-      new T.MeshBasicMaterial({ color: 0x84cc16, transparent: true, opacity: 0.25, side: T.DoubleSide }));
+    zone = new T.Mesh(
+      new T.CylinderGeometry(1, 1, 16, 48, 1, true),
+      new T.MeshBasicMaterial({ color: 0x84cc16, transparent: true, opacity: 0.24, side: T.DoubleSide })
+    );
     scene.add(zone);
     ray = new T.Raycaster();
     renderer.domElement.addEventListener("pointerdown", onCanvasDown);
@@ -238,21 +316,30 @@ export function mountFps(container, ctx) {
     const s = GUNS[w.id];
     gunGroup.visible = me.hp > 0 && !scoped;
     gunBody.material.color.setHex(s.color);
-    gunBody.scale.set(1, s.type === "pistol" ? 0.85 : 1, w.id === "awm" ? 1.55 : s.type === "pistol" ? 0.65 : 1.15);
+    const zScale = w.id === "awm" ? 1.55 : s.type === "pistol" ? 0.65 : 1.15;
+    gunBody.scale.set(1, s.type === "pistol" ? 0.85 : 1, zScale);
+    muzzleFlash.position.z = -0.36 * zScale - 0.1;
     scopeMesh.visible = s.scope > 1;
   }
 
+  // Mô hình nhân vật nâng cấp: áo giáp, mũ bảo hộ, kính chiến thuật, chân tay, súng
   function model(k) {
     if (models[k]) return models[k];
     const g = new T.Group(), color = SLOT_META[k.slice(1)].hex;
-    const parts = [box(0.8, 1, 0.45, color, 0, 1, 0, g), box(0.45, 0.45, 0.45, 0xf1c9a5, 0, 1.75, 0, g)];
-    box(0.48, 0.14, 0.48, color, 0, 1.95, 0, g);
-    box(0.24, 0.6, 0.28, 0x1f2937, -0.2, 0.3, 0, g);
-    box(0.24, 0.6, 0.28, 0x1f2937, 0.2, 0.3, 0, g);
-    box(0.12, 0.14, 0.85, 0x111827, 0.3, 1.25, -0.45, g);
+    const torso = box(0.76, 0.92, 0.42, color, 0, 1.04, 0, g);
+    box(0.82, 0.56, 0.48, 0x1e293b, 0, 1.06, 0, g); // Áo giáp chiến thuật
+    const head = box(0.46, 0.46, 0.46, 0xf1c9a5, 0, 1.78, 0, g);
+    box(0.52, 0.22, 0.52, color, 0, 1.98, 0, g); // Mũ bảo hộ
+    box(0.42, 0.11, 0.08, 0x0f172a, 0, 1.80, -0.23, g); // Kính chiến thuật
+    const legL = box(0.24, 0.62, 0.28, 0x1f2937, -0.19, 0.31, 0, g);
+    const legR = box(0.24, 0.62, 0.28, 0x1f2937, 0.19, 0.31, 0, g);
+    box(0.18, 0.54, 0.18, color, -0.46, 1.16, 0, g); // Tay trái
+    box(0.18, 0.54, 0.18, color, 0.46, 1.16, -0.12, g); // Tay phải
+    box(0.12, 0.14, 0.92, 0x111827, 0.34, 1.24, -0.48, g); // Súng
+    const parts = [torso, head];
     parts.forEach((p, i) => (p.userData = { k, head: i === 1 }));
     scene.add(g);
-    return (models[k] = { g, parts });
+    return (models[k] = { g, parts, legL, legR });
   }
 
   const newGun = (id) => ({ id, ammo: GUNS[id].mag, res: GUNS[id].res });
@@ -261,14 +348,13 @@ export function mountFps(container, ctx) {
     let c = state.participants[myKey].corner;
     if (!first) {
       const foes = Object.entries(state.players).filter(([k, p]) => k !== myKey && !mate(k) && p.hp > 0);
-      const score = ([x, z]) => Math.min(99, ...foes.map(([, p]) => Math.hypot(p.x - x, p.z - z))) + Math.random() * 6;
+      const score = ([x, z]) => Math.min(120, ...foes.map(([, p]) => Math.hypot(p.x - x, p.z - z))) + Math.random() * 6;
       c = CORNERS.map(score).indexOf(Math.max(...CORNERS.map(score)));
     }
     const [x, z] = CORNERS[c];
-    // Khởi đầu: 1 súng lục Glock-18, 2 ô súng chính trống, không giới hạn vật phẩm (bắt đầu có sẵn 1 ít)
     me = {
       x, y: 0, z, vy: 0, yaw: Math.atan2(-x, -z), pitch: 0, hp: 100, ar: 0, inv: serverNow() + 2000,
-      guns: [null, null, newGun("glock")], // [chính 1, chính 2, lục]
+      guns: [null, null, newGun("glock")],
       items: { grenade: 2, smoke: 2, medkit: 1 },
       cur: 2, reload: 0, healEnd: 0, respawn: 0,
     };
@@ -295,11 +381,20 @@ export function mountFps(container, ctx) {
     if (i < 3) {
       if (!me.guns[i]) return;
       me.cur = i; me.reload = 0; me.healEnd = 0;
+      healEl.style.display = "none";
       setScope(false);
       updateGunModel();
     } else if (i === 3) throwUtility("grenade");
     else if (i === 4) throwUtility("smoke");
     else if (i === 5) useMedkit();
+  }
+
+  function spawnTracer(from, to) {
+    const geo = new T.BufferGeometry().setFromPoints([from, to]);
+    const mat = new T.LineBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9 });
+    const line = new T.Line(geo, mat);
+    scene.add(line);
+    tracers.push({ line, life: 0.08 });
   }
 
   function shoot() {
@@ -314,14 +409,20 @@ export function mountFps(container, ctx) {
     me.inv = 0;
     recoilPitch += s.recoil * (scoped ? 0.55 : 1);
     recoilKick = 0.14;
+    muzzleTimer = 0.05;
     send({ t: "shot", w: w.id });
+
     const targets = [...walls], dmg = {};
     Object.entries(models).forEach(([k, m]) => k !== myKey && !mate(k) && state.players[k]?.hp > 0 && targets.push(...m.parts));
     camera.updateMatrixWorld();
     const spr = scoped ? s.spr * 0.25 : s.spr;
+    const startPt = camera.position.clone().add(new T.Vector3(0.2, -0.18, -0.5).applyQuaternion(camera.quaternion));
     for (let i = 0; i < s.pel; i++) {
       ray.setFromCamera(new T.Vector2((Math.random() - 0.5) * spr, (Math.random() - 0.5) * spr), camera);
-      const u = ray.intersectObjects(targets, false)[0]?.object.userData;
+      const hit = ray.intersectObjects(targets, false)[0];
+      const endPt = hit ? hit.point : ray.ray.at(80, new T.Vector3());
+      if (i === 0 || s.pel <= 2) spawnTracer(startPt, endPt);
+      const u = hit?.object.userData;
       if (u?.k) dmg[u.k] = (dmg[u.k] || 0) + s.dmg * (u.head ? 2 : 1);
     }
     if (Object.keys(dmg).length) {
@@ -339,14 +440,14 @@ export function mountFps(container, ctx) {
       me.reload = performance.now() + 1400;
     }
   }
-  const jump = () => { if (alive() && me.y === 0) me.vy = 7.4; };
+  const jump = () => { if (alive() && me.y === 0) me.vy = 7.6; };
 
   function throwUtility(kind) {
     if (!alive() || me.items[kind] <= 0) return;
     me.items[kind]--;
     const dir = new T.Vector3(0, 0, -1).applyEuler(camera.rotation);
-    const tx = Math.max(-HALF + 2, Math.min(HALF - 2, me.x + dir.x * 16));
-    const tz = Math.max(-HALF + 2, Math.min(HALF - 2, me.z + dir.z * 16));
+    const tx = Math.max(-HALF + 2, Math.min(HALF - 2, me.x + dir.x * 18));
+    const tz = Math.max(-HALF + 2, Math.min(HALF - 2, me.z + dir.z * 18));
     send({ t: kind, x: Math.round(tx * 10) / 10, z: Math.round(tz * 10) / 10 });
     tone(kind === "grenade" ? 300 : 500, 0.15, 0.08, "triangle");
   }
@@ -359,13 +460,13 @@ export function mountFps(container, ctx) {
   }
 
   function spawnFx(type, x, z) {
-    const geo = type === "grenade" ? new T.SphereGeometry(5, 14, 10) : new T.SphereGeometry(5.5, 14, 10);
+    const geo = type === "grenade" ? new T.SphereGeometry(5.5, 14, 10) : new T.SphereGeometry(6.2, 14, 10);
     const mat = new T.MeshBasicMaterial({
       color: type === "grenade" ? 0xf97316 : 0xcbd5e1,
-      transparent: true, opacity: type === "grenade" ? 0.65 : 0.72, depthWrite: false,
+      transparent: true, opacity: type === "grenade" ? 0.65 : 0.76, depthWrite: false,
     });
     const m = new T.Mesh(geo, mat);
-    m.position.set(x, type === "grenade" ? 1.5 : 2.6, z);
+    m.position.set(x, type === "grenade" ? 1.5 : 2.8, z);
     scene.add(m);
     fxList.push({ m, life: type === "grenade" ? 0.65 : 8, max: type === "grenade" ? 0.65 : 8 });
   }
@@ -380,6 +481,7 @@ export function mountFps(container, ctx) {
     tone(190, 0.14, 0.09);
     if (me.hp > 0) return;
     setScope(false);
+    healEl.style.display = "none";
     runTransaction(ref(db, `${path}/players/${myKey}/d`), (n) => (n || 0) + 1);
     if (by) runTransaction(ref(db, `${path}/players/${by}/k`), (n) => (n || 0) + 1);
     send({ t: "die" });
@@ -394,7 +496,6 @@ export function mountFps(container, ctx) {
       if (!r.committed || !alive()) return;
       const gId = c.guns[Math.floor(Math.random() * c.guns.length)];
       const itId = c.items[Math.floor(Math.random() * c.items.length)];
-      // Thả vũ khí + vật phẩm xuống đất để người chơi nhặt
       push(ref(db, `${path}/drops`), { kind: "gun", id: gId, x: c.x + (Math.random() - 0.5) * 2, z: c.z + 1.8 });
       push(ref(db, `${path}/drops`), { kind: "item", id: itId, x: c.x + (Math.random() - 0.5) * 2, z: c.z - 1.8 });
       me.ar = Math.min(50, me.ar + 20);
@@ -410,7 +511,6 @@ export function mountFps(container, ctx) {
       if (d.kind === "item") {
         me.items[d.id] = (me.items[d.id] || 0) + 1;
       } else {
-        // Súng chính: ưu tiên ô trống, nếu đủ 2 khẩu thì đổi với khẩu đang cầm
         const emptyIdx = me.guns[0] === null ? 0 : me.guns[1] === null ? 1 : -1;
         if (emptyIdx >= 0) {
           me.guns[emptyIdx] = newGun(d.id);
@@ -430,27 +530,28 @@ export function mountFps(container, ctx) {
     });
   }
 
-  const nearChest = () => CHESTS.findIndex((c, i) => chests[i].visible && Math.hypot(me.x - c.x, me.z - c.z) < 2.1);
+  const nearChest = () => CHESTS.findIndex((c, i) => chests[i].visible && Math.hypot(me.x - c.x, me.z - c.z) < 2.2);
   const blocked = (x, z) => WALLS.some(([wx, wz, w, d]) => Math.abs(x - wx) < w / 2 + 0.45 && Math.abs(z - wz) < d / 2 + 0.45);
 
   function stepSelf(dt, now) {
     if (me.respawn && now > me.respawn && live()) return spawn(false);
     if (!alive()) return;
-    if (me.healEnd) {
-      if (now >= me.healEnd) {
-        me.healEnd = 0; healEl.style.display = "none";
-        me.items.medkit--; me.hp = Math.min(100, me.hp + 60);
-        save({ hp: me.hp }); tone(750, 0.25, 0.08, "sine");
-      }
+    if (me.healEnd && now >= me.healEnd) {
+      me.healEnd = 0; healEl.style.display = "none";
+      me.items.medkit--; me.hp = Math.min(100, me.hp + 60);
+      save({ hp: me.hp }); tone(750, 0.25, 0.08, "sine");
     }
     const ix = move.x + (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
     const iz = move.z + (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
-    const speedBase = me.healEnd ? 3 : keys.ShiftLeft ? 9.5 : 6.4;
+    const moving = Math.hypot(ix, iz) > 0.08;
+    const speedBase = me.healEnd ? 3 : keys.ShiftLeft ? 9.8 : 6.6;
     const sp = speedBase * dt / Math.max(1, Math.hypot(ix, iz));
     const sin = Math.sin(me.yaw), cos = Math.cos(me.yaw);
     const nx = me.x + (ix * cos + iz * sin) * sp, nz = me.z + (iz * cos - ix * sin) * sp;
     if (!blocked(nx, me.z)) me.x = nx;
     if (!blocked(me.x, nz)) me.z = nz;
+    if (moving && me.y === 0) walkBob += dt * (keys.ShiftLeft ? 13 : 9);
+
     me.vy -= 21 * dt;
     me.y = Math.max(0, me.y + me.vy * dt);
     if (!me.y) me.vy = 0;
@@ -461,15 +562,14 @@ export function mountFps(container, ctx) {
     }
     recoilPitch *= Math.pow(0.001, dt);
     recoilKick *= Math.pow(0.0005, dt);
+    if (muzzleTimer > 0) { muzzleTimer -= dt; muzzleFlash.visible = !scoped; } else muzzleFlash.visible = false;
     if (firing) shoot();
 
-    // Đứng gần rương 0.6s tự mở
     const ci = nearChest();
     nearC = ci < 0 ? 0 : nearC + dt;
     if (nearC > 0.6) { nearC = 0; openChest(ci); }
 
-    // Tìm vũ khí rơi gần nhất
-    let best = null, bestD = 2.4;
+    let best = null, bestD = 2.5;
     Object.entries(state.drops || {}).forEach(([k, d]) => {
       const dist = Math.hypot(me.x - d.x, me.z - d.z);
       if (dist < bestD) { bestD = dist; best = { key: k, d }; }
@@ -488,8 +588,53 @@ export function mountFps(container, ctx) {
     }
   }
 
-  const radius = () => Math.max(7, 68 - Math.max(0, (serverNow() - state.start) / 1000 - 90) * 0.7);
+  const radius = () => Math.max(8, 84 - Math.max(0, (serverNow() - state.start) / 1000 - 90) * 0.85);
   let zoneClock = 0;
+
+  function drawRadar() {
+    if (!me || !state) return;
+    const g = radarCtx, S = 96, C = S / 2, sc = S / (HALF * 2.15);
+    g.clearRect(0, 0, S, S);
+    g.fillStyle = "rgba(15,23,42,0.75)";
+    g.fillRect(0, 0, S, S);
+
+    // Đường phố chính
+    g.fillStyle = "rgba(148,163,184,0.28)";
+    g.fillRect(0, C - 4, S, 8);
+    g.fillRect(C - 4, 0, 8, S);
+
+    // Vòng độc (Survival)
+    if (state.mode === "survival") {
+      g.strokeStyle = "#84cc16";
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.arc(C, C, radius() * sc, 0, Math.PI * 2);
+      g.stroke();
+    }
+
+    // Rương còn mở được
+    CHESTS.forEach((c, i) => {
+      if (!chests[i]?.visible) return;
+      g.fillStyle = i === CHESTS.length - 1 ? "#facc15" : "#38bdf8";
+      g.fillRect(C + c.x * sc - 2, C + c.z * sc - 2, 4, 4);
+    });
+
+    // Đồng đội (Đấu đội)
+    Object.entries(state.players || {}).forEach(([k, p]) => {
+      if (k === myKey || p.hp <= 0 || !mate(k)) return;
+      g.fillStyle = "#22c55e";
+      g.beginPath(); g.arc(C + p.x * sc, C + p.z * sc, 3, 0, Math.PI * 2); g.fill();
+    });
+
+    // Bản thân + hướng nhìn
+    const px = C + me.x * sc, py = C + me.z * sc;
+    g.strokeStyle = "#facc15"; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(px, py);
+    g.lineTo(px - Math.sin(me.yaw) * 10, py - Math.cos(me.yaw) * 10);
+    g.stroke();
+    g.fillStyle = "#fff";
+    g.beginPath(); g.arc(px, py, 3, 0, Math.PI * 2); g.fill();
+  }
 
   function syncDrops() {
     const cur = state.drops || {};
@@ -497,8 +642,7 @@ export function mountFps(container, ctx) {
     Object.entries(cur).forEach(([k, d]) => {
       if (drops[k]) return;
       const col = d.kind === "gun" ? GUNS[d.id].color : 0x22c55e;
-      const m = box(0.65, 0.25, 0.35, col, d.x, 0.35, d.z);
-      scene.add(m);
+      const m = box(0.7, 0.28, 0.36, col, d.x, 0.4, d.z);
       drops[k] = m;
     });
   }
@@ -537,13 +681,18 @@ export function mountFps(container, ctx) {
       fx.m.material.opacity = Math.max(0, (fx.life / fx.max) * 0.72);
       if (fx.life <= 0) { scene.remove(fx.m); fxList.splice(i, 1); }
     }
+    for (let i = tracers.length - 1; i >= 0; i--) {
+      const tr = tracers[i]; tr.life -= dt;
+      if (tr.life <= 0) { scene.remove(tr.line); tr.line.geometry.dispose(); tracers.splice(i, 1); }
+    }
 
     const spectate = me.hp <= 0 && Object.entries(state.players).find(([k, p]) => k !== myKey && p.hp > 0);
     const eye = spectate ? spectate[1] : me;
-    camera.position.set(eye.x, eye.y + 1.7, eye.z);
+    const bobY = spectate ? 0 : Math.sin(walkBob) * 0.04;
+    camera.position.set(eye.x, eye.y + 1.7 + bobY, eye.z);
     camera.rotation.set(spectate ? 0 : Math.min(1.4, Math.max(-1.4, me.pitch + recoilPitch)), eye.yaw, 0);
     if (spectate) models[spectate[0]].g.visible = false;
-    gunGroup.position.z = -0.55 + recoilKick;
+    gunGroup.position.set(0.28, -0.26 + Math.abs(bobY) * 0.6, -0.55 + recoilKick);
 
     if (hitTimer > 0) { hitTimer -= dt; cross.classList.add("hit"); } else cross.classList.remove("hit");
     const sprScale = 1 + recoilKick * 8;
@@ -552,6 +701,7 @@ export function mountFps(container, ctx) {
     else dmgEl.style.boxShadow = "none";
 
     renderer.render(scene, camera);
+    drawRadar();
     hud();
   }
 
@@ -667,6 +817,7 @@ export function mountFps(container, ctx) {
     }
   }
   joyEl.addEventListener("pointerdown", (e) => {
+    e.stopPropagation();
     const r = joyEl.getBoundingClientRect();
     joyId = e.pointerId; joyCx = r.left + r.width / 2; joyCy = r.top + r.height / 2;
   });
@@ -712,6 +863,8 @@ export function mountFps(container, ctx) {
   pickupEl.addEventListener("pointerdown", (e) => { e.stopPropagation(); pickupDrop(); });
   wrap.addEventListener("pointerdown", (e) => {
     const a = e.target.dataset?.t;
+    if (!a) return;
+    e.stopPropagation();
     if (a === "fire") { firing = true; shoot(); }
     if (a === "jump") jump();
     if (a === "reload") reload();
