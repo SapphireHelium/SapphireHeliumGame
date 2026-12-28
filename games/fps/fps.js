@@ -1,3 +1,8 @@
+/**
+ * games/fps/fps.js — Dead Zone: Đô Thị Hoang
+ * Bản nâng cấp: Di chuyển mượt (gia tốc/giảm tốc), mặc định đi bộ + nút Chạy,
+ * thêm bãi cỏ xanh, sửa lỗi dịch chuyển vị trí khi hạ đối thủ & tối ưu đồng bộ góc quay.
+ */
 import { db, ref, push, update, onValue, runTransaction, serverNow, SLOT_META, escapeHtml }
   from "../../js/firebase-config.js";
 
@@ -168,9 +173,11 @@ const CSS = `
 .fps-joy{position:absolute;left:18px;bottom:76px;width:98px;height:98px;border-radius:50%;background:rgba(15,18,22,.4);border:2px solid rgba(255,255,255,.26);display:none;touch-action:none;z-index:6}
 .fps-joy-knob{position:absolute;left:31px;top:31px;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.48);pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .fps-touch{position:absolute;inset:0;pointer-events:none;display:none;z-index:6}
-.fps-tbtn{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid rgba(255,255,255,.38);background:rgba(15,18,22,.6);color:#fff;font:800 10px inherit;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1px;touch-action:none;backdrop-filter:blur(3px);transition:transform .08s}
+.fps-tbtn{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid rgba(255,255,255,.38);background:rgba(15,18,22,.6);color:#fff;font:800 10px inherit;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1px;touch-action:none;backdrop-filter:blur(3px);transition:transform .08s,background .12s,border-color .12s}
 .fps-tbtn svg{width:20px;height:20px;pointer-events:none}
 .fps-tbtn span{pointer-events:none;line-height:1}
+.fps-tbtn.sprint{left:36px;bottom:188px;width:54px;height:54px;border-color:rgba(148,163,184,.72);background:rgba(15,18,22,.66)}
+.fps-tbtn.sprint.on{border-color:#22c55e;background:rgba(22,101,52,.88);box-shadow:0 0 12px rgba(34,197,94,.4)}
 .fps-tbtn.fire{right:68px;bottom:86px;width:72px;height:72px;border-color:rgba(253,186,116,.92);background:rgba(217,70,22,.82);box-shadow:0 0 0 4px rgba(245,158,11,.25),0 6px 20px rgba(0,0,0,.5)}
 .fps-tbtn.fire svg{width:28px;height:28px}
 .fps-tbtn.scope{right:18px;bottom:150px;width:50px;height:50px;border-color:rgba(245,158,11,.8);background:rgba(18,22,27,.72)}
@@ -198,6 +205,7 @@ const CSS = `
   .fps-radar{width:70px;height:70px}
   .fps-joy{width:88px;height:88px;bottom:68px;left:14px}
   .fps-joy-knob{width:32px;height:32px;left:28px;top:28px}
+  .fps-tbtn.sprint{left:32px;bottom:168px;width:48px;height:48px}
   .fps-tbtn.fire{right:62px;bottom:76px;width:66px;height:66px}
   .fps-tbtn.scope{right:14px;bottom:136px;width:46px;height:46px}
   .fps-tbtn.jump{right:10px;bottom:78px;width:44px;height:44px}
@@ -242,6 +250,11 @@ async function loadThree() {
   throw lastErr || new Error("Không thể tải thư viện 3D.");
 }
 
+function lerpAngle(a, b, t) {
+  const diff = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  return a + diff * t;
+}
+
 export function mountFps(container, ctx) {
   const path = `rooms/${ctx.roomCode}/fps`;
   const myKey = `s${ctx.mySlot}`;
@@ -256,7 +269,8 @@ export function mountFps(container, ctx) {
   let menuHtml = "", hotbarHtml = "", topHtml = "", feedHtml = "";
   let lastT = 0, lastSend = 0, lastShot = 0, lastShotEvt = 0, firing = false, nearC = 0;
   let recoilPitch = 0, recoilKick = 0, hitTimer = 0, dmgFlash = 0, muzzleTimer = 0;
-  let walkBob = 0, idleTime = 0, scoped = false, ads = false, activeDrop = null, sprinting = false;
+  let walkBob = 0, idleTime = 0, scoped = false, ads = false, activeDrop = null;
+  let sprinting = false, sprintToggle = false;
   let joyId = null, joyCx = 0, joyCy = 0, lookId = null, lookX = 0, lookY = 0;
   let fireId = null, fireX = 0, fireY = 0, zoneClock = 0;
 
@@ -293,6 +307,10 @@ export function mountFps(container, ctx) {
     </div>
     <div class="fps-joy"><div class="fps-joy-knob"></div></div>
     <div class="fps-touch">
+      <button class="fps-tbtn sprint" type="button" data-t="sprint" aria-label="Chạy">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM6 20l4-6 3 2 2 4M9 11l3-2 4 2 2 3"/></svg>
+        <span>Chạy</span>
+      </button>
       <button class="fps-tbtn scope" type="button" data-t="scope" aria-label="Ngắm">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
         <span>Ngắm</span>
@@ -329,13 +347,13 @@ export function mountFps(container, ctx) {
   const respawnEl = $(".fps-respawn"), topHudEl = $(".fps-hud-top"), feedEl = $(".fps-feed");
   const hpFill = $(".fps-hp-fill"), hpNum = $(".fps-hp-num"), arFill = $(".fps-ar-fill"), arNum = $(".fps-ar-num");
   const hotbarEl = $(".fps-hotbar"), pickupEl = $(".fps-pickup"), joyEl = $(".fps-joy"), joyKnob = $(".fps-joy-knob");
-  const rotateEl = $(".fps-rotate"), scopeBtn = $('[data-t="scope"]');
+  const rotateEl = $(".fps-rotate"), scopeBtn = $('[data-t="scope"]'), sprintBtn = $('[data-t="sprint"]');
   const radarCtx = $(".fps-radar").getContext("2d");
 
   const wallMeshes = [], chestGroups = [];
 
   const isHost = () => ctx.getHostSlot() === ctx.mySlot;
-  const team = (k) => +k.slice(1) % 2; // 0: Ô 1+3 (Đội 1), 1: Ô 2+4 (Đội 2)
+  const team = (k) => +k.slice(1) % 2;
   const count = () => Object.keys(state?.participants || {}).length;
   const mate = (k) => state?.mode === "team" && team(k) === team(myKey);
   const pName = (k) => state?.participants?.[k]?.name || "Người chơi";
@@ -348,6 +366,11 @@ export function mountFps(container, ctx) {
   function addFeed(text, kind = "kill") {
     feed.push({ text, kind, exp: performance.now() + 3600 });
     if (feed.length > 3) feed.shift();
+  }
+
+  function setSprintToggle(on) {
+    sprintToggle = !!on;
+    sprintBtn?.classList.toggle("on", sprintToggle);
   }
 
   function updateRotatePrompt() {
@@ -481,11 +504,30 @@ export function mountFps(container, ctx) {
 
     const rnd = makeRng(kind.split("").reduce((a, ch) => a + ch.charCodeAt(0) * 31, 17));
 
-    if (kind === "ground") {
-      // Nền đất bụi + tấm bê tông cũ nứt nẻ + rêu sẫm
+    if (kind === "grass") {
+      // Bãi cỏ xanh tự nhiên, có loang mảng sáng tối và vệt đất nhỏ
+      g.fillStyle = "#3f6e33";
+      g.fillRect(0, 0, size, size);
+      for (let i = 0; i < 20; i++) {
+        const x = rnd() * size, y = rnd() * size, r = 20 + rnd() * 55;
+        const grd = g.createRadialGradient(x, y, 2, x, y, r);
+        grd.addColorStop(0, i % 3 === 0 ? "rgba(86,142,58,0.34)" : "rgba(42,78,34,0.30)");
+        grd.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = grd;
+        g.fillRect(0, 0, size, size);
+      }
+      for (let i = 0; i < 3200; i++) {
+        const x = rnd() * size, y = rnd() * size, h = 2 + rnd() * 6;
+        const light = rnd() > 0.45;
+        g.strokeStyle = light ? "rgba(116,178,76,0.35)" : "rgba(32,62,26,0.38)";
+        g.lineWidth = 1 + rnd() * 0.8;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 3, y - h); g.stroke();
+        bg.fillStyle = light ? "rgba(215,215,215,0.2)" : "rgba(55,55,55,0.22)";
+        bg.fillRect(x, y, 2, 2);
+      }
+    } else if (kind === "ground") {
       g.fillStyle = "#6c655c";
       g.fillRect(0, 0, size, size);
-      // Hạt bụi & cát loang lổ
       for (let i = 0; i < 12; i++) {
         const x = rnd() * size, y = rnd() * size, r = 24 + rnd() * 54;
         const grd = g.createRadialGradient(x, y, 2, x, y, r);
@@ -494,7 +536,6 @@ export function mountFps(container, ctx) {
         g.fillStyle = grd;
         g.fillRect(0, 0, size, size);
       }
-      // Nhám bề mặt
       for (let i = 0; i < 2600; i++) {
         const x = rnd() * size, y = rnd() * size, s = 1 + rnd() * 3;
         const light = rnd() > 0.5;
@@ -503,7 +544,6 @@ export function mountFps(container, ctx) {
         bg.fillStyle = light ? "rgba(220,220,220,0.18)" : "rgba(40,40,40,0.2)";
         bg.fillRect(x, y, s, s);
       }
-      // Khe gạch bê tông
       g.strokeStyle = "rgba(30,28,24,0.34)";
       g.lineWidth = 2;
       bg.strokeStyle = "#222";
@@ -514,7 +554,6 @@ export function mountFps(container, ctx) {
         bg.beginPath(); bg.moveTo(i, 0); bg.lineTo(i, size); bg.stroke();
         bg.beginPath(); bg.moveTo(0, i); bg.lineTo(size, i); bg.stroke();
       }
-      // Vết nứt nhỏ
       g.strokeStyle = "rgba(22,20,18,0.45)";
       g.lineWidth = 1.2;
       for (let i = 0; i < 8; i++) {
@@ -528,10 +567,8 @@ export function mountFps(container, ctx) {
         g.stroke(); bg.stroke();
       }
     } else if (kind === "asphalt") {
-      // Nhựa đường 512x512 nứt, bụi cát ven lề, vệt bánh xe mờ
       g.fillStyle = "#323438";
       g.fillRect(0, 0, size, size);
-      // Hạt sỏi nhựa đường
       for (let i = 0; i < 9000; i++) {
         const x = rnd() * size, y = rnd() * size, w = 1 + rnd() * 2.5;
         const v = rnd();
@@ -540,7 +577,6 @@ export function mountFps(container, ctx) {
         bg.fillStyle = v > 0.5 ? "rgba(215,215,215,0.22)" : "rgba(45,45,45,0.24)";
         bg.fillRect(x, y, w, w);
       }
-      // Loang bụi đất
       for (let i = 0; i < 16; i++) {
         const x = rnd() * size, y = rnd() * size, r = 35 + rnd() * 95;
         const grd = g.createRadialGradient(x, y, 4, x, y, r);
@@ -549,7 +585,6 @@ export function mountFps(container, ctx) {
         g.fillStyle = grd;
         g.fillRect(0, 0, size, size);
       }
-      // Vết nứt nhựa đường sâu
       for (let i = 0; i < 12; i++) {
         let x = rnd() * size, y = rnd() * size;
         g.strokeStyle = "rgba(12,13,15,0.68)";
@@ -565,10 +600,8 @@ export function mountFps(container, ctx) {
         g.stroke(); bg.stroke();
       }
     } else if (kind === "wall") {
-      // Bê tông xám loang vệt nước mưa, rêu dưới chân tường, mảng gạch vỡ lộ ra
       g.fillStyle = "#c8c5be";
       g.fillRect(0, 0, size, size);
-      // Tấm bê tông đúc
       g.strokeStyle = "rgba(35,34,30,0.28)";
       g.lineWidth = 2;
       bg.strokeStyle = "#303030";
@@ -582,7 +615,6 @@ export function mountFps(container, ctx) {
           bg.beginPath(); bg.moveTo(x, y); bg.lineTo(x, y + 64); bg.stroke();
         }
       }
-      // Mảng gạch vỡ lộ ra (góc dưới/giữa)
       const px = 42, py = 104;
       g.fillStyle = "#7a4435";
       g.fillRect(px, py, 68, 44);
@@ -597,12 +629,10 @@ export function mountFps(container, ctx) {
           g.beginPath(); g.moveTo(bx, by); g.lineTo(bx, Math.min(py + 44, by + 11)); g.stroke();
         }
       }
-      // Viền vữa nứt quanh mảng gạch
       g.strokeStyle = "rgba(40,38,34,0.65)";
       g.lineWidth = 3;
       g.strokeRect(px, py, 68, 44);
 
-      // Vệt nước mưa chảy dọc từ mép trên
       for (let i = 0; i < 28; i++) {
         const x = rnd() * size, h = 45 + rnd() * 145, w = 2 + rnd() * 7;
         const grd = g.createLinearGradient(0, 0, 0, h);
@@ -611,7 +641,6 @@ export function mountFps(container, ctx) {
         g.fillStyle = grd;
         g.fillRect(x, 0, w, h);
       }
-      // Mảng rêu sẫm & ẩm chân tường
       const moss = g.createLinearGradient(0, size * 0.62, 0, size);
       moss.addColorStop(0, "rgba(45,62,40,0)");
       moss.addColorStop(0.7, "rgba(45,62,40,0.42)");
@@ -619,7 +648,6 @@ export function mountFps(container, ctx) {
       g.fillStyle = moss;
       g.fillRect(0, size * 0.62, size, size * 0.38);
 
-      // Độ sần bê tông
       for (let i = 0; i < 1800; i++) {
         const x = rnd() * size, y = rnd() * size, s = 1 + rnd() * 3;
         g.fillStyle = rnd() > 0.5 ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.09)";
@@ -628,7 +656,6 @@ export function mountFps(container, ctx) {
         bg.fillRect(x, y, s, s);
       }
     } else if (kind === "container") {
-      // Sóng tôn container + rỉ sét + vết xước kim loại
       g.fillStyle = "#e2e6ea";
       g.fillRect(0, 0, size, size);
       for (let x = 0; x < size; x += 20) {
@@ -641,11 +668,9 @@ export function mountFps(container, ctx) {
         bg.fillStyle = "#d4d4d4";
         bg.fillRect(x + 7, 0, 9, size);
       }
-      // Khung viền thép
       g.strokeStyle = "rgba(20,22,25,0.45)";
       g.lineWidth = 14;
       g.strokeRect(7, 7, size - 14, size - 14);
-      // Mảng rỉ sét loang chân & góc
       for (let i = 0; i < 18; i++) {
         const x = rnd() * size, y = i < 10 ? size * (0.72 + rnd() * 0.28) : rnd() * size;
         const r = 14 + rnd() * 34;
@@ -655,7 +680,6 @@ export function mountFps(container, ctx) {
         g.fillStyle = grd;
         g.fillRect(0, 0, size, size);
       }
-      // Vết xước sơn
       g.strokeStyle = "rgba(225,230,235,0.32)";
       g.lineWidth = 1;
       for (let i = 0; i < 30; i++) {
@@ -663,7 +687,6 @@ export function mountFps(container, ctx) {
         g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 28, y + (rnd() - 0.5) * 14); g.stroke();
       }
     } else if (kind === "crate") {
-      // Vân gỗ + nẹp khung + đinh + vết xước
       g.fillStyle = "#d4b08a";
       g.fillRect(0, 0, size, size);
       for (let y = 0; y < size; y += 3) {
@@ -679,20 +702,17 @@ export function mountFps(container, ctx) {
         g.beginPath(); g.moveTo(14, y); g.lineTo(size - 14, y); g.stroke();
         bg.beginPath(); bg.moveTo(14, y); bg.lineTo(size - 14, y); bg.stroke();
       }
-      // Viền khung & thanh chéo
       g.strokeStyle = "rgba(62,38,16,0.68)";
       g.lineWidth = 18;
       g.strokeRect(9, 9, size - 18, size - 18);
       g.lineWidth = 10;
       g.beginPath(); g.moveTo(14, 14); g.lineTo(size - 14, size - 14); g.stroke();
       g.beginPath(); g.moveTo(size - 14, 14); g.lineTo(14, size - 14); g.stroke();
-      // Đinh góc
       g.fillStyle = "#292524";
       [[20, 20], [size - 20, 20], [20, size - 20], [size - 20, size - 20]].forEach(([nx, ny]) => {
         g.beginPath(); g.arc(nx, ny, 3.5, 0, Math.PI * 2); g.fill();
       });
     } else if (kind === "car") {
-      // Kim loại xe bỏ hoang xước & rỉ sét
       g.fillStyle = "#d1d5db";
       g.fillRect(0, 0, size, size);
       for (let i = 0; i < 16; i++) {
@@ -710,7 +730,6 @@ export function mountFps(container, ctx) {
         g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 32, y + (rnd() - 0.5) * 8); g.stroke();
       }
     } else if (kind === "gunMetal") {
-      // Kim loại xước cho súng
       g.fillStyle = "#9aa0a6";
       g.fillRect(0, 0, size, size);
       for (let i = 0; i < 450; i++) {
@@ -721,7 +740,6 @@ export function mountFps(container, ctx) {
         bg.fillRect(x, y, len, 1.2);
       }
     } else if (kind === "gunWood") {
-      // Gỗ báng súng AK-47 sẫm ấm
       g.fillStyle = "#8a522b";
       g.fillRect(0, 0, size, size);
       for (let y = 0; y < size; y += 2) {
@@ -748,6 +766,7 @@ export function mountFps(container, ctx) {
     const key = `${color}_${kind || "plain"}_${ru}_${rv}_${extra.r ?? ""}_${extra.m ?? ""}_${extra.em ?? ""}`;
     if (matCache[key]) return matCache[key];
     const defaults = {
+      grass:     { roughness: 0.96, metalness: 0.0,  bumpScale: 0.05  },
       ground:    { roughness: 0.94, metalness: 0.02, bumpScale: 0.045 },
       asphalt:   { roughness: 0.90, metalness: 0.05, bumpScale: 0.04  },
       wall:      { roughness: 0.89, metalness: 0.04, bumpScale: 0.055 },
@@ -783,7 +802,6 @@ export function mountFps(container, ctx) {
     const c = document.createElement("canvas");
     c.width = 512; c.height = 256;
     const g = c.getContext("2d");
-    // Bầu trời xám vàng bụi hậu tận thế hòa vào fog
     const grd = g.createLinearGradient(0, 0, 0, 256);
     grd.addColorStop(0.0, "#3d4c59");
     grd.addColorStop(0.32, "#636b73");
@@ -793,7 +811,6 @@ export function mountFps(container, ctx) {
     g.fillStyle = grd;
     g.fillRect(0, 0, 512, 256);
 
-    // Mây tro xám mờ
     const rnd = makeRng(42);
     for (let i = 0; i < 38; i++) {
       const x = rnd() * 512, y = 25 + rnd() * 115, rx = 34 + rnd() * 68, ry = 8 + rnd() * 18;
@@ -809,7 +826,6 @@ export function mountFps(container, ctx) {
       g.fill();
       g.restore();
     }
-    // Hào quang mặt trời thấp sau làn bụi
     const sun = g.createRadialGradient(360, 128, 4, 360, 128, 76);
     sun.addColorStop(0, "rgba(255,232,186,0.85)");
     sun.addColorStop(0.25, "rgba(245,180,104,0.38)");
@@ -828,7 +844,7 @@ export function mountFps(container, ctx) {
   }
 
   function createDustParticles() {
-    const N = isMobile ? 75 : 115; // dưới 150 hạt để mượt tuyệt đối
+    const N = isMobile ? 75 : 115;
     const geo = new T.BufferGeometry();
     dustPositions = new Float32Array(N * 3);
     dustSpeeds = new Float32Array(N);
@@ -863,7 +879,49 @@ export function mountFps(container, ctx) {
     return m;
   }
 
-  // Thêm chi tiết kể chuyện môi trường (props không cản trở di chuyển)
+  // Thêm các bãi cỏ xanh ở 4 khu góc bản đồ
+  function buildGrassPatches() {
+    const patches = [
+      [-32, -32, 34, 34],
+      [32, -32, 34, 34],
+      [-32, 32, 34, 34],
+      [32, 32, 34, 34],
+    ];
+    const tuftGeo = getCachedGeo("tuft", () => new T.ConeGeometry(0.26, 0.52, 5));
+    const tuftMat = getStdMat(0x4d823b, null, 1, 1, { r: 0.96, m: 0.0 });
+    const bushGeo = getCachedGeo("bush", () => new T.DodecahedronGeometry(0.65, 0));
+    const bushMat = getStdMat(0x3a6b2d, null, 1, 1, { r: 0.95, m: 0.0 });
+    const rnd = makeRng(777);
+
+    patches.forEach(([px, pz, pw, pd]) => {
+      box(pw, 0.04, pd, 0xffffff, px, 0.008, pz, scene, "grass", 6, 6, false, true);
+      // Bụi cỏ xanh rải rác trên bãi cỏ
+      const countTuft = isMobile ? 12 : 20;
+      for (let i = 0; i < countTuft; i++) {
+        const tx = px + (rnd() - 0.5) * (pw - 4);
+        const tz = pz + (rnd() - 0.5) * (pd - 4);
+        if (blocked(tx, tz, 0.8)) continue;
+        const tf = new T.Mesh(tuftGeo, tuftMat);
+        tf.position.set(tx, 0.24, tz);
+        tf.scale.set(0.8 + rnd() * 0.7, 0.7 + rnd() * 0.8, 0.8 + rnd() * 0.7);
+        tf.rotation.set((rnd() - 0.5) * 0.25, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.25);
+        scene.add(tf);
+      }
+      // 2 bụi cây nhỏ trang trí
+      for (let i = 0; i < 2; i++) {
+        const bx = px + (rnd() - 0.5) * (pw - 8);
+        const bz = pz + (rnd() - 0.5) * (pd - 8);
+        if (blocked(bx, bz, 1.4)) continue;
+        const bs = new T.Mesh(bushGeo, bushMat);
+        bs.position.set(bx, 0.42, bz);
+        bs.scale.set(1 + rnd() * 0.45, 0.65 + rnd() * 0.25, 1 + rnd() * 0.45);
+        bs.rotation.y = rnd() * 6;
+        bs.receiveShadow = true;
+        scene.add(bs);
+      }
+    });
+  }
+
   function buildEnvironmentProps() {
     const rnd = makeRng(2026);
     const rubbleMat = getStdMat(0x6d6a64, "wall", 1, 1, { r: 0.94 });
@@ -879,7 +937,6 @@ export function mountFps(container, ctx) {
     const signBoardGeo = getCachedGeo("sboard", () => new T.BoxGeometry(0.75, 0.55, 0.06));
     const wireGeo = getCachedGeo("wire", () => new T.BoxGeometry(10, 0.05, 0.05));
 
-    // Gạch vụn & cỏ dại sát chân tường (visual only)
     const propSpots = [
       [-11, -13.2], [11, 13.2], [-13.2, 11], [13.2, -11],
       [-21, -26], [-34.5, -7.2], [21, -22], [21, -34],
@@ -888,7 +945,6 @@ export function mountFps(container, ctx) {
       [-23.5, 0], [23.5, 0], [-42, 0], [42, 0], [0, -43.5], [0, 43.5],
     ];
     propSpots.forEach(([sx, sz], idx) => {
-      // Cụm gạch vụn
       for (let i = 0; i < 3; i++) {
         const rb = new T.Mesh(rubbleGeo, rubbleMat);
         rb.position.set(sx + (rnd() - 0.5) * 1.6, 0.14, sz + (rnd() - 0.5) * 1.6);
@@ -897,7 +953,6 @@ export function mountFps(container, ctx) {
         rb.receiveShadow = true;
         scene.add(rb);
       }
-      // Bụi cỏ dại / rêu khô
       if (idx % 2 === 0) {
         const wd = new T.Mesh(weedGeo, weedMat);
         wd.position.set(sx + (rnd() - 0.5) * 1.2, 0.25, sz + (rnd() - 0.5) * 1.2);
@@ -907,7 +962,6 @@ export function mountFps(container, ctx) {
       }
     });
 
-    // Thùng phuy rỉ sét trang trí góc container
     [[-22.2, -23.4], [-31.8, -8.2], [31.6, 8.2], [20.2, 30.8], [-19.2, 25.4], [-43.6, -5.2], [43.6, 5.2]].forEach(([bx, bz]) => {
       const bar = new T.Mesh(barrelGeo, rustMat);
       bar.position.set(bx, 0.525, bz);
@@ -916,14 +970,13 @@ export function mountFps(container, ctx) {
       scene.add(bar);
     });
 
-    // Biển báo nghiêng ven ngã tư
     [[-7.8, -8.2, 0.4], [7.9, 8.4, -2.8], [-6.6, 30, 1.5], [6.6, -30, -1.5]].forEach(([sx, sz, ry]) => {
       const g = new T.Group();
       const pole = new T.Mesh(signPoleGeo, poleMat);
       pole.position.y = 1.15;
       const board = new T.Mesh(signBoardGeo, hazardMat);
       board.position.y = 2.15;
-      board.rotation.z = 0.22; // nghiêng nhẹ hậu tận thế
+      board.rotation.z = 0.22;
       g.add(pole, board);
       g.position.set(sx, 0, sz);
       g.rotation.y = ry;
@@ -931,7 +984,6 @@ export function mountFps(container, ctx) {
       scene.add(g);
     });
 
-    // Hàng rào kẽm gai dọc đỉnh tường bao quanh
     for (let i = -50; i <= 50; i += 10) {
       [[-HALF, 1], [HALF, 1]].forEach(([wz]) => {
         const w1 = new T.Mesh(wireGeo, poleMat);
@@ -974,18 +1026,18 @@ export function mountFps(container, ctx) {
     let muzzleZ = -0.46;
 
     if (id === "glock") {
-      gunPart(0.062, 0.078, 0.35, bodyMat, 0, 0.032, -0.05, g);     // Slide
-      gunPart(0.054, 0.048, 0.29, gripMat, 0, -0.02, -0.03, g);     // Polymer frame
+      gunPart(0.062, 0.078, 0.35, bodyMat, 0, 0.032, -0.05, g);
+      gunPart(0.054, 0.048, 0.29, gripMat, 0, -0.02, -0.03, g);
       gunPart(0.048, 0.145, 0.076, gripMat, 0, -0.1, 0.07, g).rotation.x = 0.22;
-      gunPart(0.026, 0.026, 0.06, darkMetal, 0, 0.026, -0.24, g);   // Barrel tip
-      gunPart(0.014, 0.014, 0.018, sightMat, 0, 0.078, -0.2, g);    // Front sight
-      gunPart(0.034, 0.014, 0.016, darkMetal, 0, 0.076, 0.1, g);    // Rear sight
+      gunPart(0.026, 0.026, 0.06, darkMetal, 0, 0.026, -0.24, g);
+      gunPart(0.014, 0.014, 0.018, sightMat, 0, 0.078, -0.2, g);
+      gunPart(0.034, 0.014, 0.016, darkMetal, 0, 0.076, 0.1, g);
       muzzleZ = -0.27;
     } else if (id === "mp5") {
       gunPart(0.072, 0.10, 0.43, bodyMat, 0, 0.02, -0.06, g);
-      gunPart(0.05, 0.014, 0.22, railMat, 0, 0.076, -0.04, g);      // Top rail
+      gunPart(0.05, 0.014, 0.22, railMat, 0, 0.076, -0.04, g);
       gunPart(0.034, 0.034, 0.19, darkMetal, 0, 0.025, -0.35, g);
-      gunPart(0.042, 0.042, 0.06, railMat, 0, 0.025, -0.42, g);     // Suppressor tip
+      gunPart(0.042, 0.042, 0.06, railMat, 0, 0.025, -0.42, g);
       gunPart(0.045, 0.165, 0.06, darkMetal, 0, -0.095, -0.14, g).rotation.x = -0.18;
       gunPart(0.05, 0.13, 0.072, gripMat, 0, -0.08, 0.1, g).rotation.x = 0.22;
       gunPart(0.042, 0.062, 0.20, gripMat, 0, 0.02, 0.22, g);
@@ -995,33 +1047,33 @@ export function mountFps(container, ctx) {
       gunPart(0.082, 0.102, 0.45, bodyMat, 0, 0.02, -0.04, g);
       gunPart(0.036, 0.036, 0.37, darkMetal, 0, 0.042, -0.37, g);
       gunPart(0.032, 0.032, 0.33, railMat, 0, 0.0, -0.34, g);
-      gunPart(0.072, 0.062, 0.19, gripMat, 0, -0.01, -0.26, g);     // Pump grip
+      gunPart(0.072, 0.062, 0.19, gripMat, 0, -0.01, -0.26, g);
       gunPart(0.056, 0.135, 0.08, gripMat, 0, -0.08, 0.12, g).rotation.x = 0.28;
       gunPart(0.06, 0.085, 0.16, darkMetal, 0, 0.01, 0.24, g);
       gunPart(0.016, 0.016, 0.02, sightMat, 0, 0.072, -0.52, g);
       muzzleZ = -0.57;
     } else if (id === "ak47") {
       gunPart(0.076, 0.102, 0.44, darkMetal, 0, 0.02, -0.04, g);
-      gunPart(0.066, 0.024, 0.38, railMat, 0, 0.072, -0.03, g);     // Dust cover
-      gunPart(0.07, 0.082, 0.27, woodMat, 0, 0.01, -0.32, g);       // Wood handguard
-      gunPart(0.03, 0.03, 0.29, darkMetal, 0, 0.02, -0.55, g);      // Barrel
-      gunPart(0.024, 0.024, 0.18, railMat, 0, 0.052, -0.45, g);     // Gas tube
-      gunPart(0.044, 0.044, 0.06, darkMetal, 0, 0.02, -0.69, g);    // Muzzle brake
+      gunPart(0.066, 0.024, 0.38, railMat, 0, 0.072, -0.03, g);
+      gunPart(0.07, 0.082, 0.27, woodMat, 0, 0.01, -0.32, g);
+      gunPart(0.03, 0.03, 0.29, darkMetal, 0, 0.02, -0.55, g);
+      gunPart(0.024, 0.024, 0.18, railMat, 0, 0.052, -0.45, g);
+      gunPart(0.044, 0.044, 0.06, darkMetal, 0, 0.02, -0.69, g);
       gunPart(0.045, 0.20, 0.078, woodMat, 0, -0.105, -0.12, g).rotation.x = -0.26;
       gunPart(0.05, 0.132, 0.072, woodMat, 0, -0.08, 0.13, g).rotation.x = 0.22;
       gunPart(0.056, 0.102, 0.25, woodMat, 0, -0.01, 0.28, g);
       muzzleZ = -0.73;
     } else if (id === "m4a1" || id === "scarh") {
       gunPart(0.078, 0.108, 0.46, bodyMat, 0, 0.02, -0.04, g);
-      gunPart(0.054, 0.018, 0.44, railMat, 0, 0.078, -0.12, g);     // Picatinny rail
+      gunPart(0.054, 0.018, 0.44, railMat, 0, 0.078, -0.12, g);
       gunPart(0.066, 0.08, 0.27, darkMetal, 0, 0.018, -0.34, g);
       gunPart(0.028, 0.028, 0.24, darkMetal, 0, 0.02, -0.55, g);
-      gunPart(0.042, 0.042, 0.065, railMat, 0, 0.02, -0.67, g);     // Flash hider
+      gunPart(0.042, 0.042, 0.065, railMat, 0, 0.02, -0.67, g);
       gunPart(0.048, 0.165, 0.076, darkMetal, 0, -0.092, -0.1, g).rotation.x = -0.08;
-      gunPart(0.036, 0.085, 0.04, gripMat, 0, -0.06, -0.29, g);     // Foregrip
+      gunPart(0.036, 0.085, 0.04, gripMat, 0, -0.06, -0.29, g);
       gunPart(0.05, 0.132, 0.072, gripMat, 0, -0.08, 0.13, g).rotation.x = 0.2;
       gunPart(0.056, 0.096, 0.22, bodyMat, 0, 0.01, 0.28, g);
-      gunPart(0.058, 0.058, 0.23, darkMetal, 0, 0.112, -0.02, g);   // Scope x2
+      gunPart(0.058, 0.058, 0.23, darkMetal, 0, 0.112, -0.02, g);
       gunPart(0.046, 0.046, 0.012, lensMat, 0, 0.112, -0.138, g);
       muzzleZ = -0.71;
     } else if (id === "m249") {
@@ -1034,11 +1086,10 @@ export function mountFps(container, ctx) {
       gunPart(0.072, 0.1, 0.24, gripMat, 0, 0.0, 0.28, g);
       muzzleZ = -0.66;
     } else {
-      // AWM sniper
       gunPart(0.084, 0.10, 0.56, bodyMat, 0, 0.01, -0.02, g);
       gunPart(0.032, 0.032, 0.56, darkMetal, 0, 0.036, -0.52, g);
-      gunPart(0.052, 0.052, 0.1, railMat, 0, 0.036, -0.81, g);      // Heavy brake
-      gunPart(0.074, 0.074, 0.36, darkMetal, 0, 0.12, -0.06, g);    // Scope x8
+      gunPart(0.052, 0.052, 0.1, railMat, 0, 0.036, -0.81, g);
+      gunPart(0.074, 0.074, 0.36, darkMetal, 0, 0.12, -0.06, g);
       gunPart(0.058, 0.058, 0.012, lensMat, 0, 0.12, -0.245, g);
       gunPart(0.052, 0.115, 0.082, gripMat, 0, -0.08, 0.14, g).rotation.x = 0.15;
       gunPart(0.066, 0.092, 0.24, bodyMat, 0, -0.005, 0.34, g);
@@ -1100,7 +1151,6 @@ export function mountFps(container, ctx) {
     });
     wrap.prepend(renderer.domElement);
 
-    // Scene thế giới + bầu trời gradient + sương mù FogExp2 đồng bộ chân trời
     scene = new T.Scene();
     const fogColor = 0x8f8070;
     scene.background = new T.Color(fogColor);
@@ -1111,7 +1161,6 @@ export function mountFps(container, ctx) {
 
     createSkyDome();
 
-    // Hệ thống ánh sáng: HemisphereLight + DirectionalLight có bóng + Fill light nhẹ
     scene.add(new T.HemisphereLight(0x8fa1ad, 0x4a3d33, 1.45));
     const sun = new T.DirectionalLight(0xffcfa0, 1.75);
     sun.position.set(46, 56, 30);
@@ -1132,7 +1181,6 @@ export function mountFps(container, ctx) {
     rim.position.set(-40, 28, -32);
     scene.add(rim);
 
-    // Scene riêng cho súng (chống xuyên tường, có kim loại phản sáng đẹp)
     gunScene = new T.Scene();
     gunCamera = new T.PerspectiveCamera(62, 1, 0.02, 10);
     gunScene.add(new T.HemisphereLight(0xdce6f2, 0x5c4b3b, 1.6));
@@ -1145,7 +1193,6 @@ export function mountFps(container, ctx) {
     gunPivot.position.set(0.24, -0.21, -0.44);
     gunScene.add(gunPivot);
 
-    // Chớp lửa nòng súng đa cánh rực hơn
     muzzleFlash = new T.Group();
     const mfMat = new T.MeshBasicMaterial({ color: 0xffd257, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
     const mfCore = new T.Mesh(new T.OctahedronGeometry(0.085, 0), mfMat);
@@ -1155,13 +1202,13 @@ export function mountFps(container, ctx) {
     muzzleFlash.visible = false;
     muzzleLight = new T.PointLight(0xffa733, 0, 4.2);
 
-    // Mặt đất 124x124 & đường nhựa 512x512 có bumpMap & bóng đổ
+    // Mặt đất 124x124 & đường nhựa
     box(124, 1, 124, 0xffffff, 0, -0.5, 0, scene, "ground", 16, 16, false, true);
+    buildGrassPatches();
     box(120, 0.05, 10.6, 0x8f9296, 0, 0.005, 0, scene, "asphalt", 10, 1, false, true);
     box(10.6, 0.05, 120, 0x8f9296, 0, 0.01, 0, scene, "asphalt", 1, 10, false, true);
     box(11.4, 0.06, 11.4, 0x7e8185, 0, 0.018, 0, scene, "asphalt", 1, 1, false, true);
 
-    // Vạch kẻ đường mờ hậu tận thế
     const lineMat = getStdMat(0xc8c0ae, null, 1, 1, { r: 0.92, m: 0.0 });
     const dashX = getCachedGeo("dashX", () => new T.BoxGeometry(3.4, 0.07, 0.32));
     const dashZ = getCachedGeo("dashZ", () => new T.BoxGeometry(0.32, 0.07, 3.4));
@@ -1181,7 +1228,6 @@ export function mountFps(container, ctx) {
       });
     }
 
-    // Đèn đường hỏng (bóng vàng cam phát sáng nhẹ + PointLight cho 2 trụ trung tâm)
     const poleMat = getStdMat(0x2d3238, "gunMetal", 1, 1, { r: 0.45, m: 0.72 });
     const poleGeo = getCachedGeo("lampPole", () => new T.BoxGeometry(0.24, 6.2, 0.24));
     const armGeo = getCachedGeo("lampArm", () => new T.BoxGeometry(0.95, 0.16, 0.22));
@@ -1206,13 +1252,12 @@ export function mountFps(container, ctx) {
       }
     });
 
-    // Tường, container, thùng gỗ, xe bỏ hoang (texture + bumpMap + bóng đổ)
     WALLS.forEach(([x, z, w, d, h, c, kind]) => {
       if (kind === "car") {
         const g = new T.Group();
         const body = box(w, 0.9, d, c, 0, 0.55, 0, g, "car", 1, 1, true, true);
         const cabin = box(w * 0.84, 0.7, d * 0.5, 0x262f38, 0, 1.32, -0.15, g, "car", 1, 1, true, true);
-        box(w * 0.76, 0.42, d * 0.52, 0x16202a, 0, 1.32, -0.15, g, null, 1, 1, false, false); // Kính vỡ sẫm
+        box(w * 0.76, 0.42, d * 0.52, 0x16202a, 0, 1.32, -0.15, g, null, 1, 1, false, false);
         const wheelGeo = getCachedGeo("wheel", () => new T.BoxGeometry(0.32, 0.55, 0.82));
         const wheelMat = getStdMat(0x18191b, null, 1, 1, { r: 0.95, m: 0.05 });
         [[-w / 2 + 0.04, -d / 3], [w / 2 - 0.04, -d / 3], [-w / 2 + 0.04, d / 3], [w / 2 - 0.04, d / 3]].forEach(([wx, wz]) => {
@@ -1233,7 +1278,6 @@ export function mountFps(container, ctx) {
     buildEnvironmentProps();
     createDustParticles();
 
-    // Rương trang bị có điểm nhấn vàng cam hổ phách & xanh cyan phát sáng nhẹ
     CHESTS.forEach((c, i) => {
       const g = new T.Group();
       const isGold = i === CHESTS.length - 1;
@@ -1303,7 +1347,6 @@ export function mountFps(container, ctx) {
     return c;
   }
 
-  // Nhân vật tương phản rõ với môi trường, kính phát sáng nhẹ & bóng đổ dưới chân
   function model(k) {
     if (models[k]) return models[k];
     const g = new T.Group(), color = SLOT_META[k.slice(1)]?.hex || 0x38bdf8;
@@ -1323,7 +1366,6 @@ export function mountFps(container, ctx) {
     const armR = box(0.19, 0.56, 0.19, color, 0.49, 1.15, -0.14, g, null, 1, 1, true, false);
     box(0.12, 0.14, 0.95, 0x1c2026, 0.34, 1.24, -0.48, g, "gunMetal", 1, 1, false, false);
 
-    // Bóng đổ mềm ngay dưới chân giúp nhân vật không bị "lơ lửng" trên mobile
     const shadowDisc = new T.Mesh(
       getCachedGeo("pShadow", () => new T.CircleGeometry(0.62, 16)),
       new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false })
@@ -1384,13 +1426,14 @@ export function mountFps(container, ctx) {
     }
     const [x, z] = CORNERS[c] || CORNERS[0];
     me = {
-      x, y: 0, z, vy: 0, yaw: Math.atan2(-x, -z), pitch: 0, hp: 100, ar: 0,
+      x, y: 0, z, vx: 0, vz: 0, vy: 0, yaw: Math.atan2(-x, -z), pitch: 0, hp: 100, ar: 0,
       inv: serverNow() + 2000,
       guns: [null, null, newGun("glock")],
       items: { grenade: 2, smoke: 2, medkit: 1 },
       cur: 2, reload: 0, reloadDur: 1400, healEnd: 0, healDur: 2500, respawn: 0,
     };
     scoped = false; ads = false; firing = false;
+    setSprintToggle(false);
     recoilPitch = 0; recoilKick = 0; dmgFlash = 0;
     setScope(false);
     updateGunModel();
@@ -1401,6 +1444,7 @@ export function mountFps(container, ctx) {
     const w = me?.guns[me.cur];
     const z = w && GUNS[w.id] ? GUNS[w.id].scope : 1;
     const canZoom = on && me?.hp > 0 && !me.healEnd && !me.reload;
+    if (canZoom) setSprintToggle(false);
     ads = canZoom && z === 1;
     scoped = canZoom && z > 1;
     scopeEl.className = "fps-scope" + (scoped ? ` on x${z}` : "");
@@ -1432,7 +1476,6 @@ export function mountFps(container, ctx) {
     tracers.push({ line, life: 0.075, max: 0.075, sharedGeo: false });
   }
 
-  // Va chạm tái sử dụng Geometry: tia lửa cho kim loại/tường, bụi mù cho nền đất
   function spawnSparks(pos, color = 0xffb703, n = 4, isDust = false) {
     const geo = getCachedGeo(isDust ? "puffGeo" : "sparkGeo", () =>
       isDust ? new T.BoxGeometry(0.18, 0.14, 0.18) : new T.BoxGeometry(0.075, 0.075, 0.075)
@@ -1505,7 +1548,6 @@ export function mountFps(container, ctx) {
           spawnSparks(hit.point, 0xffb703, 3, false);
         }
       } else if ((i === 0 || s.pel <= 2) && ray.ray.direction.y < -0.02) {
-        // Bụi đất khi bắn trượt xuống sàn
         const tGround = -ray.ray.origin.y / ray.ray.direction.y;
         if (tGround > 1 && tGround < 85) {
           const gPt = ray.ray.at(tGround, new T.Vector3());
@@ -1534,7 +1576,6 @@ export function mountFps(container, ctx) {
 
   const jump = () => { if (alive() && me.y === 0) { me.vy = 7.7; tone(220, 0.06, 0.03, "sine", 340); } };
 
-  // Ném lựu đạn / khói có raycast chặn tường!
   function throwUtility(kind) {
     if (!alive() || !me.items[kind]) return;
     me.items[kind]--;
@@ -1555,12 +1596,13 @@ export function mountFps(container, ctx) {
   function useMedkit() {
     if (!alive() || !me.items.medkit || me.hp >= 100 || me.healEnd) return;
     setScope(false);
+    setSprintToggle(false);
     me.healDur = 2400;
     me.healEnd = performance.now() + me.healDur;
     tone(480, 0.1, 0.04, "sine", 620);
   }
 
-  function launchProjectile(type, sx, sz, tx, tz) {
+  function launchProjectile(type, sx, sz, tx, tz, by = "") {
     const m = new T.Mesh(
       getCachedGeo(type === "grenade" ? "prGren" : "prSmk", () =>
         type === "grenade" ? new T.SphereGeometry(0.18, 10, 8) : new T.CylinderGeometry(0.11, 0.11, 0.34, 8)
@@ -1569,7 +1611,7 @@ export function mountFps(container, ctx) {
     );
     m.position.set(sx, 1.5, sz);
     scene.add(m);
-    projectiles.push({ m, type, sx, sz, tx, tz, t: 0, dur: 0.42, sharedGeo: true });
+    projectiles.push({ m, type, sx, sz, tx, tz, by, t: 0, dur: 0.42, sharedGeo: true });
   }
 
   function spawnFx(type, x, z) {
@@ -1612,6 +1654,7 @@ export function mountFps(container, ctx) {
     tone(190, 0.14, 0.08, "sawtooth", 90);
     if (me.hp > 0) return;
     setScope(false);
+    setSprintToggle(false);
     updateGunModel();
     runTransaction(ref(db, `${path}/players/${myKey}/d`), (n) => (n || 0) + 1);
     if (by && by !== myKey && !mate(by)) {
@@ -1651,7 +1694,7 @@ export function mountFps(container, ctx) {
     if (!alive() || !activeDrop) return;
     const { key, d } = activeDrop;
     runTransaction(ref(db, `${path}/drops/${key}`), (cur) => (cur ? null : undefined)).then((r) => {
-      if (!r.committed || !me) return;
+      if (!r.committed || !alive()) return;
       if (d.kind === "item" && ITEMS[d.id]) {
         me.items[d.id] = (me.items[d.id] || 0) + 1;
       } else if (GUNS[d.id]) {
@@ -1692,17 +1735,30 @@ export function mountFps(container, ctx) {
     const iz = move.z + (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
     const mag = Math.hypot(ix, iz);
     const moving = mag > 0.08;
-    const joySprint = Math.hypot(move.x, move.z) > 0.88 && move.z < -0.5;
-    sprinting = moving && !me.healEnd && !scoped && !ads && (keys.ShiftLeft || keys.ShiftRight || joySprint);
 
-    const speedBase = me.healEnd ? 3.2 : (scoped || ads) ? 4.4 : sprinting ? 9.8 : 6.7;
-    const sp = (speedBase * dt) / Math.max(1, mag);
+    // Mặc định là đi bộ; chỉ chạy khi nhấn nút Chạy hoặc giữ Shift
+    sprinting = moving && !me.healEnd && !scoped && !ads && (keys.ShiftLeft || keys.ShiftRight || sprintToggle);
+    const speedBase = me.healEnd ? 3.0 : (scoped || ads) ? 4.2 : sprinting ? 9.8 : 6.2;
+
+    const dirX = moving ? ix / Math.max(1, mag) : 0;
+    const dirZ = moving ? iz / Math.max(1, mag) : 0;
     const sin = Math.sin(me.yaw), cos = Math.cos(me.yaw);
-    const nx = me.x + (ix * cos + iz * sin) * sp;
-    const nz = me.z + (iz * cos - ix * sin) * sp;
-    if (!blocked(nx, me.z)) me.x = nx;
-    if (!blocked(me.x, nz)) me.z = nz;
-    if (moving && me.y === 0) walkBob += dt * (sprinting ? 13.5 : 9.2);
+    const targetVx = (dirX * cos + dirZ * sin) * speedBase;
+    const targetVz = (dirZ * cos - dirX * sin) * speedBase;
+
+    // Gia tốc/giảm tốc mượt mà
+    const accel = moving ? 14 : 18;
+    const smooth = 1 - Math.exp(-accel * dt);
+    me.vx = (me.vx || 0) + (targetVx - (me.vx || 0)) * smooth;
+    me.vz = (me.vz || 0) + (targetVz - (me.vz || 0)) * smooth;
+
+    const nx = me.x + me.vx * dt;
+    const nz = me.z + me.vz * dt;
+    if (!blocked(nx, me.z)) me.x = nx; else me.vx = 0;
+    if (!blocked(me.x, nz)) me.z = nz; else me.vz = 0;
+
+    const curSpeed = Math.hypot(me.vx, me.vz);
+    if (curSpeed > 0.35 && me.y === 0) walkBob += dt * (sprinting ? 13.0 : 8.5) * Math.min(1, curSpeed / 6.2);
 
     me.vy -= 21 * dt;
     me.y = Math.max(0, me.y + me.vy * dt);
@@ -1765,32 +1821,33 @@ export function mountFps(container, ctx) {
     g.fillStyle = "rgba(12,15,19,0.88)";
     g.fillRect(0, 0, S, S);
 
-    // Đường phố chính
+    // 4 bãi cỏ xanh trên radar
+    g.fillStyle = "rgba(52,102,42,0.42)";
+    [[-32, -32], [32, -32], [-32, 32], [32, 32]].forEach(([px, pz]) => {
+      g.fillRect(C + (px - 17) * sc, C + (pz - 17) * sc, 34 * sc, 34 * sc);
+    });
+
     g.fillStyle = "rgba(100,108,118,0.32)";
     g.fillRect(0, C - 8, S, 16);
     g.fillRect(C - 8, 0, 16, S);
 
-    // Vẽ tường & tòa nhà thật lên bản đồ nhỏ!
     g.fillStyle = "rgba(148,158,168,0.48)";
     WALLS.forEach(([wx, wz, w, d, , , kind]) => {
       if (kind === "crate") return;
       g.fillRect(C + (wx - w / 2) * sc, C + (wz - d / 2) * sc, Math.max(2, w * sc), Math.max(2, d * sc));
     });
 
-    // Vòng độc (Survival)
     if (state.mode === "survival") {
       g.strokeStyle = "#84cc16"; g.lineWidth = 3;
       g.beginPath(); g.arc(C, C, radius() * sc, 0, Math.PI * 2); g.stroke();
     }
 
-    // Rương còn mở được
     CHESTS.forEach((c, i) => {
       if (!chestGroups[i]?.visible) return;
       g.fillStyle = i === CHESTS.length - 1 ? "#facc15" : "#22d3ee";
       g.fillRect(C + c.x * sc - 4, C + c.z * sc - 4, 8, 8);
     });
 
-    // Chấm đỏ địch vừa nổ súng
     const now = performance.now();
     for (let i = pings.length - 1; i >= 0; i--) {
       if (now > pings[i].exp) { pings.splice(i, 1); continue; }
@@ -1799,14 +1856,12 @@ export function mountFps(container, ctx) {
       g.beginPath(); g.arc(C + pings[i].x * sc, C + pings[i].z * sc, 5 + (1 - alpha) * 5, 0, Math.PI * 2); g.fill();
     }
 
-    // Đồng đội (Đấu đội)
     Object.entries(state.players || {}).forEach(([k, p]) => {
       if (k === myKey || p.hp <= 0 || !mate(k)) return;
       g.fillStyle = "#22c55e";
       g.beginPath(); g.arc(C + p.x * sc, C + p.z * sc, 5.5, 0, Math.PI * 2); g.fill();
     });
 
-    // Bản thân + nón góc nhìn
     const px = C + me.x * sc, py = C + me.z * sc;
     const ang = Math.atan2(-Math.cos(me.yaw), -Math.sin(me.yaw));
     g.fillStyle = "rgba(245,158,11,0.26)";
@@ -1856,7 +1911,6 @@ export function mountFps(container, ctx) {
     idleTime += dt;
     resizeRenderer();
 
-    // Bụi/tàn tro bay nhẹ trong không khí
     if (dustPoints && dustPositions) {
       for (let i = 0; i < dustSpeeds.length; i++) {
         const idx = i * 3;
@@ -1867,7 +1921,6 @@ export function mountFps(container, ctx) {
       dustPoints.geometry.attributes.position.needsUpdate = true;
     }
 
-    // Nhấp nháy đèn đường hỏng
     for (let i = 0; i < lampBulbs.length; i++) {
       const lb = lampBulbs[i];
       if (lb.flicker) {
@@ -1883,7 +1936,6 @@ export function mountFps(container, ctx) {
     }
     stepSelf(dt, now);
 
-    // Vòng độc
     zone.visible = state.mode === "survival";
     zone.scale.set(radius(), 1, radius());
     zoneClock += dt;
@@ -1896,7 +1948,6 @@ export function mountFps(container, ctx) {
       }
     }
 
-    // Ẩn ghost models của người không còn trong trận & cập nhật model còn sống
     const activePlayers = state.players || {};
     Object.keys(models).forEach((k) => { if (!activePlayers[k]) models[k].g.visible = false; });
 
@@ -1915,8 +1966,9 @@ export function mountFps(container, ctx) {
       } else {
         m.legL.rotation.x *= 0.85; m.legR.rotation.x *= 0.85; m.armL.rotation.x *= 0.85;
       }
-      m.g.position.lerp(new T.Vector3(p.x, p.y, p.z), Math.min(1, dt * 15));
-      m.g.rotation.y = p.yaw;
+      const posT = Math.min(1, dt * 14);
+      m.g.position.lerp(new T.Vector3(p.x, p.y, p.z), posT);
+      m.g.rotation.y = lerpAngle(m.g.rotation.y, p.yaw || 0, Math.min(1, dt * 14));
 
       if (m.muzzleT > 0) { m.muzzleT -= dt; m.muzzle.visible = true; } else m.muzzle.visible = false;
       const isM = mate(k);
@@ -1935,7 +1987,6 @@ export function mountFps(container, ctx) {
       if (g.children[0]) g.children[0].position.y = 0.48 + Math.sin(now * 0.004) * 0.08;
     });
 
-    // Bay lựu đạn / bom khói
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const pr = projectiles[i];
       pr.t += dt;
@@ -1997,7 +2048,6 @@ export function mountFps(container, ctx) {
       }
     }
 
-    // Camera & FOV mượt
     const spectate = me.hp <= 0 && Object.entries(activePlayers).find(([k, p]) => k !== myKey && p.hp > 0);
     const eye = spectate ? spectate[1] : me;
     const bobY = spectate ? 0 : Math.sin(walkBob) * 0.036;
@@ -2014,7 +2064,6 @@ export function mountFps(container, ctx) {
       camera.updateProjectionMatrix();
     }
 
-    // Hoạt ảnh súng (nhịp thở nhẹ + bobbing đi bộ + ADS trượt giữa + nạp đạn nghiêng xuống + giật lùi)
     const breatheY = Math.sin(idleTime * 2.1) * 0.004;
     const reloadTilt = me.reload ? -0.58 : 0;
     const gx = ads ? 0.12 : 0.24;
@@ -2027,7 +2076,6 @@ export function mountFps(container, ctx) {
     gunPivot.rotation.z += ((bobX * -1.4) - gunPivot.rotation.z) * Math.min(1, dt * 12);
     gunPivot.visible = !scoped && !spectate && me.hp > 0;
 
-    // Tâm ngắm nhỏ + hitmarker + giãn nhẹ khi bắn liên thanh
     if (hitTimer > 0) {
       hitTimer -= dt;
       cross.classList.add("hit");
@@ -2039,7 +2087,6 @@ export function mountFps(container, ctx) {
     const sprScale = ads ? 0.8 + recoilKick * 3.0 : 1 + recoilKick * 4.8;
     cross.style.transform = `translate(-50%,-50%) scale(${sprScale.toFixed(2)})`;
 
-    // Phản hồi sát thương / máu thấp
     if (dmgFlash > 0) {
       dmgFlash -= dt;
       dmgEl.style.boxShadow = `inset 0 0 85px rgba(239,68,68,${(dmgFlash * 2.1).toFixed(2)})`;
@@ -2048,7 +2095,6 @@ export function mountFps(container, ctx) {
       dmgEl.style.boxShadow = `inset 0 0 70px rgba(220,38,38,${pulse.toFixed(2)})`;
     } else dmgEl.style.boxShadow = "none";
 
-    // Render 2 lớp: thế giới trước -> xóa depth -> vẽ súng trên tay
     renderer.clear();
     renderer.render(scene, camera);
     if (gunPivot.visible) {
@@ -2079,22 +2125,18 @@ export function mountFps(container, ctx) {
     const nextTop = `<div class="fps-head-row"><span>${escapeHtml(head)}</span><span>${state.mode === "team" ? "Đ1/Đ2" : "K/D"}</span></div><div class="fps-scores">${scoreRows}</div>`;
     if (nextTop !== topHtml) { topHtml = nextTop; topHudEl.innerHTML = nextTop; }
 
-    // Kill feed
     for (let i = feed.length - 1; i >= 0; i--) if (now > feed[i].exp) feed.splice(i, 1);
     const nextFeed = feed.map((f) => `<div class="fps-feed-item ${f.kind}">${escapeHtml(f.text)}</div>`).join("");
     if (nextFeed !== feedHtml) { feedHtml = nextFeed; feedEl.innerHTML = nextFeed; }
 
-    // Thanh máu & giáp
     hpFill.style.width = `${Math.max(0, Math.min(100, me.hp))}%`;
     hpFill.style.background = me.hp > 55 ? "#22c55e" : me.hp > 25 ? "#f59e0b" : "#ef4444";
     hpNum.textContent = me.hp;
     arFill.style.width = `${Math.max(0, Math.min(100, me.ar * 2))}%`;
     arNum.textContent = me.ar;
 
-    // Khiên bảo vệ
     shieldEl.style.display = alive() && me.inv > serverNow() ? "block" : "none";
 
-    // Thanh tiến độ nạp đạn / băng bó / mở rương
     if (me.healEnd && alive()) {
       progEl.classList.add("on");
       progTxt.textContent = "Đang băng bó...";
@@ -2112,7 +2154,6 @@ export function mountFps(container, ctx) {
       progFill.style.width = `${Math.min(100, (nearC / 0.45) * 100).toFixed(1)}%`;
     } else progEl.classList.remove("on");
 
-    // Hồi sinh / đang xem
     if (state.phase === "playing" && me.hp <= 0) {
       respawnEl.classList.add("on");
       if (me.respawn) {
@@ -2123,7 +2164,6 @@ export function mountFps(container, ctx) {
       }
     } else respawnEl.classList.remove("on");
 
-    // Hotbar
     const slots = [0, 1, 2].map((i) => {
       const g = me.guns[i], info = g ? GUNS[g.id] : null;
       const label = info ? info.n : i < 2 ? "Súng chính" : "Súng lục";
@@ -2214,8 +2254,7 @@ export function mountFps(container, ctx) {
       }
       if (e.t === "grenade") {
         if (e.sx !== undefined && e.sz !== undefined) {
-          launchProjectile("grenade", e.sx, e.sz, e.x, e.z);
-          projectiles[projectiles.length - 1].by = e.s;
+          launchProjectile("grenade", e.sx, e.sz, e.x, e.z, e.s);
         } else {
           spawnFx("grenade", e.x, e.z);
           if (alive()) {
@@ -2225,7 +2264,7 @@ export function mountFps(container, ctx) {
         }
       }
       if (e.t === "smoke") {
-        if (e.sx !== undefined && e.sz !== undefined) launchProjectile("smoke", e.sx, e.sz, e.x, e.z);
+        if (e.sx !== undefined && e.sz !== undefined) launchProjectile("smoke", e.sx, e.sz, e.x, e.z, e.s);
         else spawnFx("smoke", e.x, e.z);
       }
       if (e.t === "die") {
@@ -2233,7 +2272,7 @@ export function mountFps(container, ctx) {
         const killer = e.by && e.by !== e.s ? pName(e.by) : null;
         addFeed(killer ? `${killer} hạ ${victim}` : `${victim} bị hạ`, "kill");
         if (e.by === myKey && e.s !== myKey) tone(980, 0.14, 0.07, "sine", 1480);
-        if (e.s !== myKey && bo5() && alive()) spawn(false);
+        // Đã sửa lỗi: không tự động gọi spawn(false) khiến người hạ đối thủ bị dịch chuyển vị trí
       }
     });
   }
@@ -2265,7 +2304,6 @@ export function mountFps(container, ctx) {
     if (result) update(ref(db, path), { phase: "ended", result });
   }, 500);
 
-  // Điều khiển chuột & cảm ứng (vừa nhấn nút bắn phải vừa lia tâm mượt!)
   function onCanvasDown(e) {
     ensureAudio();
     if (e.pointerType === "mouse") {
@@ -2372,6 +2410,7 @@ export function mountFps(container, ctx) {
     e.stopPropagation();
     ensureAudio();
     const a = btn.dataset.t;
+    if (a === "sprint") setSprintToggle(!sprintToggle);
     if (a === "fire") { fireId = e.pointerId; fireX = e.clientX; fireY = e.clientY; firing = true; shoot(); }
     if (a === "jump") jump();
     if (a === "reload") reload();
