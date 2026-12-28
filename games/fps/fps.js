@@ -79,41 +79,61 @@ const WALLS = [
 ];
 
 const CSS = `
-.fps-wrap{position:relative;height:min(82vh,760px);min-height:360px;border-radius:16px;overflow:hidden;background:#0f172a;color:#fff;touch-action:none;user-select:none;font-family:system-ui,sans-serif}
+.fps-wrap{position:relative;height:min(82vh,760px);min-height:320px;border-radius:16px;overflow:hidden;background:#0f172a;color:#fff;touch-action:none;user-select:none;font-family:system-ui,sans-serif}
+.fps-wrap:fullscreen,.fps-wrap:-webkit-full-screen{height:100dvh;width:100vw;border-radius:0;max-height:none}
 .fps-wrap canvas{width:100%!important;height:100%!important;display:block}
-.fps-hud{position:absolute;pointer-events:none;background:rgba(15,23,42,.78);backdrop-filter:blur(4px);border:1px solid rgba(148,163,184,.35);border-radius:10px;padding:6px 10px;font-weight:700;font-size:12px;line-height:1.35;white-space:pre;box-shadow:0 4px 12px rgba(0,0,0,.35)}
-.fps-radar{position:absolute;top:10px;right:10px;width:96px;height:96px;border-radius:12px;background:rgba(2,6,23,.72);border:1.5px solid rgba(250,204,21,.55);pointer-events:none;overflow:hidden}
-.fps-cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:28px;height:28px;pointer-events:none;transition:transform .06s}
+.fps-hud{position:absolute;pointer-events:none;background:rgba(15,23,42,.78);backdrop-filter:blur(4px);border:1px solid rgba(148,163,184,.35);border-radius:10px;padding:6px 10px;font-weight:700;font-size:12px;line-height:1.35;white-space:pre;box-shadow:0 4px 12px rgba(0,0,0,.35);z-index:4}
+.fps-radar{position:absolute;top:10px;right:10px;width:96px;height:96px;border-radius:12px;background:rgba(2,6,23,.72);border:1.5px solid rgba(250,204,21,.55);pointer-events:none;overflow:hidden;z-index:4}
+.fps-cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:28px;height:28px;pointer-events:none;transition:transform .06s;z-index:3}
 .fps-cross i{position:absolute;background:#fff;box-shadow:0 0 3px #000}
 .fps-cross .h{height:2px;width:8px;top:13px}.fps-cross .v{width:2px;height:8px;left:13px}
 .fps-cross.hit i{background:#ef4444}
-.fps-scope{position:absolute;inset:0;pointer-events:none;display:none;background:radial-gradient(circle,transparent 30%,#000 32%,#000 100%)}
+.fps-scope{position:absolute;inset:0;pointer-events:none;display:none;background:radial-gradient(circle,transparent 30%,#000 32%,#000 100%);z-index:3}
 .fps-scope::before,.fps-scope::after{content:"";position:absolute;background:#000}
 .fps-scope::before{left:0;right:0;top:50%;height:1.5px;transform:translateY(-50%)}
 .fps-scope::after{top:0;bottom:0;left:50%;width:1.5px;transform:translateX(-50%)}
 .fps-scope.on{display:block}
 .fps-scope-tag{position:absolute;top:58%;left:50%;transform:translateX(-50%);font-size:12px;font-weight:800;color:#facc15;text-shadow:0 1px 2px #000}
-.fps-damage{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 90px rgba(239,68,68,0);transition:box-shadow .12s}
-.fps-hotbar{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:5;max-width:96%;overflow:auto}
-.fps-slot{min-width:68px;background:rgba(15,23,42,.82);border:2px solid #475569;border-radius:10px;padding:4px 6px;display:flex;flex-direction:column;align-items:center;cursor:pointer;color:#e2e8f0;font-size:10px;font-weight:700;transition:border-color .12s,transform .12s}
+.fps-damage{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 90px rgba(239,68,68,0);transition:box-shadow .12s;z-index:2}
+.fps-hotbar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:5px;z-index:6;max-width:96%;overflow:auto}
+.fps-slot{min-width:62px;background:rgba(15,23,42,.82);border:2px solid #475569;border-radius:10px;padding:4px 5px;display:flex;flex-direction:column;align-items:center;cursor:pointer;color:#e2e8f0;font-size:10px;font-weight:700;transition:border-color .12s,transform .12s}
 .fps-slot.on{border-color:#facc15;background:rgba(30,41,59,.94);color:#fff;transform:translateY(-2px)}
 .fps-slot.empty{opacity:.45}
-.fps-slot svg{width:28px;height:20px}
-.fps-pickup{position:absolute;bottom:86px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:8px;background:rgba(15,23,42,.92);border:2px solid #facc15;border-radius:12px;padding:6px 14px;cursor:pointer;z-index:6;font-weight:700;font-size:12px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.fps-slot svg{width:26px;height:18px}
+.fps-pickup{position:absolute;bottom:76px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:8px;background:rgba(15,23,42,.92);border:2px solid #facc15;border-radius:12px;padding:6px 14px;cursor:pointer;z-index:7;font-weight:700;font-size:12px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
 .fps-pickup svg{width:30px;height:22px;color:#facc15}
 .fps-pickup.on{display:flex}
-.fps-joy{position:absolute;left:18px;bottom:80px;width:108px;height:108px;border-radius:50%;background:rgba(15,23,42,.38);border:2px solid rgba(255,255,255,.25);display:none;touch-action:none}
-.fps-joy-knob{position:absolute;left:34px;top:34px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.45)}
-.fps-touch{position:absolute;right:14px;bottom:78px;display:none;grid-template-columns:repeat(2,64px);gap:8px;touch-action:none}
-.fps-tbtn{width:64px;height:52px;border-radius:14px;border:1.5px solid rgba(255,255,255,.35);background:rgba(15,23,42,.62);color:#fff;font:700 11px inherit;touch-action:none}
-.fps-tbtn.fire{background:rgba(220,38,38,.78);height:64px;grid-row:span 2;width:68px}
-.fps-tbtn:active{transform:scale(.94)}
-@media(pointer:coarse){.fps-joy,.fps-touch{display:grid}.fps-joy{display:block}}
+.fps-joy{position:absolute;left:22px;bottom:84px;width:108px;height:108px;border-radius:50%;background:rgba(15,23,42,.38);border:2px solid rgba(255,255,255,.28);display:none;touch-action:none;z-index:6}
+.fps-joy-knob{position:absolute;left:34px;top:34px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.48);pointer-events:none}
+.fps-fire-left{position:absolute;left:26px;top:40%;width:58px;height:58px;border-radius:50%;border:2px solid rgba(254,202,202,.85);background:rgba(220,38,38,.72);color:#fff;font:800 10px inherit;display:none;align-items:center;justify-content:center;flex-direction:column;gap:1px;touch-action:none;z-index:6;box-shadow:0 4px 16px rgba(220,38,38,.38)}
+.fps-touch{position:absolute;inset:0;pointer-events:none;display:none;z-index:6}
+.fps-tbtn{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid rgba(255,255,255,.42);background:rgba(15,23,42,.56);color:#fff;font:800 11px inherit;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1px;touch-action:none;backdrop-filter:blur(3px);transition:transform .08s,background .08s}
+.fps-tbtn svg{width:22px;height:22px;pointer-events:none}
+.fps-tbtn span{pointer-events:none;line-height:1}
+.fps-tbtn.fire{right:76px;bottom:106px;width:82px;height:82px;border-color:rgba(254,202,202,.92);background:rgba(220,38,38,.76);box-shadow:0 0 0 4px rgba(239,68,68,.24),0 6px 20px rgba(0,0,0,.45)}
+.fps-tbtn.fire svg{width:30px;height:30px}
+.fps-tbtn.scope{right:18px;bottom:192px;width:58px;height:58px;border-color:rgba(250,204,21,.75);background:rgba(15,23,42,.66)}
+.fps-tbtn.jump{right:14px;bottom:118px;width:54px;height:54px}
+.fps-tbtn.reload{right:170px;bottom:92px;width:52px;height:52px}
+.fps-tbtn:active,.fps-fire-left:active{transform:scale(.92)}
+@media(pointer:coarse){
+  .fps-joy,.fps-touch{display:block}
+  .fps-fire-left{display:flex}
+  .fps-radar{width:82px;height:82px;top:8px;right:8px}
+  .fps-hud[data-h="top"]{top:8px!important;left:8px!important;font-size:11px;padding:5px 8px}
+  .fps-hud[data-h="hp"]{top:96px!important;right:8px!important;font-size:11px;padding:4px 8px}
+  .fps-slot{min-width:54px;padding:3px 4px;font-size:9px}
+}
+.fps-rotate{position:absolute;inset:0;background:rgba(2,6,23,.94);z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center}
+.fps-rotate.on{display:flex}
+.fps-rotate-icon{width:54px;height:54px;border:3px solid #facc15;border-radius:10px;position:relative;animation:fpsRot 1.8s ease-in-out infinite}
+.fps-rotate-icon::after{content:"";position:absolute;bottom:5px;left:50%;transform:translateX(-50%);width:12px;height:3px;border-radius:2px;background:#facc15}
+@keyframes fpsRot{0%,15%{transform:rotate(0deg)}45%,75%{transform:rotate(-90deg)}100%{transform:rotate(0deg)}}
 .fps-menu{position:absolute;inset:0;background:radial-gradient(circle at top,#1e293be6,#020617f5);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center;overflow:auto;z-index:20}
 .fps-btn{border:1px solid #64748b;background:#1e293b;color:#fff;border-radius:12px;padding:10px 16px;font:700 14px inherit;cursor:pointer;transition:transform .1s,border-color .15s}
 .fps-btn:hover{border-color:#94a3b8;transform:translateY(-1px)}
 .fps-btn.on{border-color:#facc15;background:#854d0e}
-.fps-heal{position:absolute;top:56%;left:50%;transform:translateX(-50%);background:#14532de6;border:1px solid #22c55e;border-radius:8px;padding:4px 12px;font-size:12px;font-weight:700;display:none}
+.fps-heal{position:absolute;top:56%;left:50%;transform:translateX(-50%);background:#14532de6;border:1px solid #22c55e;border-radius:8px;padding:4px 12px;font-size:12px;font-weight:700;display:none;z-index:5}
 `;
 
 export async function forfeitPlayerInFps(roomCode, slot) {
@@ -125,9 +145,10 @@ export function mountFps(container, ctx) {
   const myKey = `s${ctx.mySlot}`;
   const isMobile = matchMedia("(pointer:coarse)").matches;
   let state = null, T, renderer, scene, camera, gunGroup, gunBody, scopeMesh, muzzleFlash, zone, ray, ac, raf, unsub, dead = false;
-  let me = null, round = null, menuHtml = "", lastT = 0, lastSend = 0, lastShot = 0, firing = false, nearC = 0;
+  let me = null, round = null, menuHtml = "", hotbarHtml = "", lastW = 0, lastH = 0;
+  let lastT = 0, lastSend = 0, lastShot = 0, firing = false, nearC = 0;
   let recoilPitch = 0, recoilKick = 0, hitTimer = 0, dmgFlash = 0, muzzleTimer = 0, walkBob = 0, scoped = false, activeDrop = null;
-  let joyId = null, joyCx = 0, joyCy = 0, lookId = null, lookX = 0, lookY = 0;
+  let joyId = null, joyCx = 0, joyCy = 0, lookId = null, lookX = 0, lookY = 0, fireId = null;
   const models = {}, walls = [], chests = [], drops = {}, fxList = [], tracers = [], keys = {}, seen = new Set();
   const move = { x: 0, z: 0 };
 
@@ -145,11 +166,33 @@ export function mountFps(container, ctx) {
     <div class="fps-pickup" data-act="pickup"></div>
     <div class="fps-hotbar"></div>
     <div class="fps-joy"><div class="fps-joy-knob"></div></div>
+    <button class="fps-fire-left" type="button" data-t="fire" aria-label="Bắn phụ">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>
+      <span>BẮN</span>
+    </button>
     <div class="fps-touch">
-      <button class="fps-tbtn" data-t="scope">Ngắm</button>
-      <button class="fps-tbtn fire" data-t="fire">BẮN</button>
-      <button class="fps-tbtn" data-t="reload">Nạp</button>
-      <button class="fps-tbtn" data-t="jump">Nhảy</button>
+      <button class="fps-tbtn scope" type="button" data-t="scope" aria-label="Ngắm">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+        <span>Ngắm</span>
+      </button>
+      <button class="fps-tbtn fire" type="button" data-t="fire" aria-label="Bắn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+        <span>BẮN</span>
+      </button>
+      <button class="fps-tbtn jump" type="button" data-t="jump" aria-label="Nhảy">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 19V6M6 12l6-6 6 6"/></svg>
+        <span>Nhảy</span>
+      </button>
+      <button class="fps-tbtn reload" type="button" data-t="reload" aria-label="Nạp đạn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        <span>Nạp</span>
+      </button>
+    </div>
+    <div class="fps-rotate">
+      <div class="fps-rotate-icon"></div>
+      <div style="font-weight:800;font-size:16px">Xoay ngang điện thoại để chơi</div>
+      <div style="font-size:13px;color:#cbd5e1">Dead Zone hiển thị và điều khiển tốt nhất ở màn hình ngang.</div>
+      <button class="fps-btn on" type="button" data-act="rotate">Xoay ngang & Toàn màn hình</button>
     </div>
     <div class="fps-menu">Đang tải...</div>
   </div>`;
@@ -158,7 +201,7 @@ export function mountFps(container, ctx) {
   const wrap = $(".fps-wrap"), menu = $(".fps-menu"), cross = $(".fps-cross");
   const scopeEl = $(".fps-scope"), scopeTag = $(".fps-scope-tag"), dmgEl = $(".fps-damage");
   const hotbarEl = $(".fps-hotbar"), pickupEl = $(".fps-pickup"), healEl = $(".fps-heal");
-  const joyEl = $(".fps-joy"), joyKnob = $(".fps-joy-knob");
+  const joyEl = $(".fps-joy"), joyKnob = $(".fps-joy-knob"), rotateEl = $(".fps-rotate");
   const radarCtx = $(".fps-radar").getContext("2d");
 
   const isHost = () => ctx.getHostSlot() === ctx.mySlot;
@@ -171,12 +214,26 @@ export function mountFps(container, ctx) {
   const send = (e) => push(ref(db, `${path}/events`), { ...e, s: myKey, ts: serverNow() });
   const save = (v) => update(ref(db, `${path}/players/${myKey}`), v);
 
+  function updateRotatePrompt() {
+    if (!isMobile || !rotateEl) return;
+    const isPortrait = window.innerHeight > window.innerWidth;
+    rotateEl.classList.toggle("on", isPortrait);
+  }
+
   async function lockLandscape() {
     if (!isMobile) return;
     try {
-      if (!document.fullscreenElement && wrap.requestFullscreen) await wrap.requestFullscreen();
-      if (screen.orientation?.lock) await screen.orientation.lock("landscape");
+      const reqFs = wrap.requestFullscreen || wrap.webkitRequestFullscreen || wrap.msRequestFullscreen;
+      if (!document.fullscreenElement && !document.webkitFullscreenElement && reqFs) {
+        await reqFs.call(wrap);
+      }
     } catch {}
+    try {
+      if (screen.orientation?.lock) {
+        await screen.orientation.lock("landscape");
+      }
+    } catch {}
+    updateRotatePrompt();
   }
 
   function tone(f, dur, vol = 0.07, type = "square") {
@@ -257,7 +314,7 @@ export function mountFps(container, ctx) {
     // Mặt đất 120x120 + đường phố chính + vạch kẻ đường
     box(122, 1, 122, 0xffffff, 0, -0.5, 0, scene, gTex);
     box(120, 0.06, 10, 0x3f3f46, 0, 0.01, 0);
-    box(10, 0.06, 120, 0x3f3f46, 0, 0.01, 0);
+    box(10, 0.06, 120, 0, 0.01, 0);
     for (let i = -52; i <= 52; i += 8) {
       if (Math.abs(i) < 6) continue;
       box(3.5, 0.07, 0.35, 0xe5e7eb, i, 0.02, 0);
@@ -307,6 +364,7 @@ export function mountFps(container, ctx) {
     scene.add(zone);
     ray = new T.Raycaster();
     renderer.domElement.addEventListener("pointerdown", onCanvasDown);
+    updateRotatePrompt();
   }
 
   function updateGunModel() {
@@ -347,7 +405,7 @@ export function mountFps(container, ctx) {
   function spawn(first) {
     let c = state.participants[myKey].corner;
     if (!first) {
-      const foes = Object.entries(state.players).filter(([k, p]) => k !== myKey && !mate(k) && p.hp > 0);
+      const foes = Object.entries(state.players || {}).filter(([k, p]) => k !== myKey && !mate(k) && p.hp > 0);
       const score = ([x, z]) => Math.min(120, ...foes.map(([, p]) => Math.hypot(p.x - x, p.z - z))) + Math.random() * 6;
       c = CORNERS.map(score).indexOf(Math.max(...CORNERS.map(score)));
     }
@@ -652,7 +710,9 @@ export function mountFps(container, ctx) {
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
     const w = wrap.clientWidth, h = wrap.clientHeight;
-    if (renderer.domElement.width !== w || renderer.domElement.height !== h) {
+    if (w > 0 && h > 0 && (w !== lastW || h !== lastH)) {
+      lastW = w;
+      lastH = h;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -727,7 +787,11 @@ export function mountFps(container, ctx) {
       slots.push(`<div class="fps-slot ${qty === 0 ? "empty" : ""}" data-slot="${i}" style="color:${ITEMS[id].color}">
         ${ICONS[id]}<span>${ITEMS[id].n}</span><small>x${qty}</small></div>`);
     });
-    hotbarEl.innerHTML = slots.join("");
+    const nextHotbar = slots.join("");
+    if (nextHotbar !== hotbarHtml) {
+      hotbarHtml = nextHotbar;
+      hotbarEl.innerHTML = nextHotbar;
+    }
   }
 
   function showMenu() {
@@ -812,12 +876,13 @@ export function mountFps(container, ctx) {
       if (!document.pointerLockElement) renderer.domElement.requestPointerLock();
       else if (e.button === 0) { firing = true; shoot(); }
       else if (e.button === 2) setScope(!scoped);
-    } else if (e.offsetX > wrap.clientWidth * 0.42 && lookId === null) {
+    } else if (e.offsetX > wrap.clientWidth * 0.35 && lookId === null) {
       lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY;
     }
   }
   joyEl.addEventListener("pointerdown", (e) => {
     e.stopPropagation();
+    if (joyId !== null) return;
     const r = joyEl.getBoundingClientRect();
     joyId = e.pointerId; joyCx = r.left + r.width / 2; joyCy = r.top + r.height / 2;
   });
@@ -836,8 +901,8 @@ export function mountFps(container, ctx) {
   function onUp(e) {
     if (e.pointerId === joyId) { joyId = null; move.x = move.z = 0; joyKnob.style.transform = ""; }
     if (e.pointerId === lookId) lookId = null;
+    if (e.pointerId === fireId) { fireId = null; firing = false; }
     if (e.pointerType === "mouse" && e.button === 0) firing = false;
-    if (e.target.dataset?.t === "fire") firing = false;
   }
   const onMouse = (e) => {
     if (!document.pointerLockElement || !me) return;
@@ -861,11 +926,16 @@ export function mountFps(container, ctx) {
     if (sl) { e.stopPropagation(); selectSlot(+sl.dataset.slot); }
   });
   pickupEl.addEventListener("pointerdown", (e) => { e.stopPropagation(); pickupDrop(); });
+  rotateEl.addEventListener("click", (e) => {
+    const btn = e.target.closest('[data-act="rotate"]');
+    if (btn) lockLandscape();
+  });
   wrap.addEventListener("pointerdown", (e) => {
-    const a = e.target.dataset?.t;
-    if (!a) return;
+    const btn = e.target.closest("[data-t]");
+    if (!btn) return;
+    const a = btn.dataset.t;
     e.stopPropagation();
-    if (a === "fire") { firing = true; shoot(); }
+    if (a === "fire") { fireId = e.pointerId; firing = true; shoot(); }
     if (a === "jump") jump();
     if (a === "reload") reload();
     if (a === "scope") setScope(!scoped);
@@ -880,10 +950,11 @@ export function mountFps(container, ctx) {
   });
 
   const listeners = [["keydown", onKey], ["keyup", onKey], ["mousemove", onMouse], ["pointermove", onPointerMove],
-    ["pointerup", onUp], ["pointercancel", onUp], ["contextmenu", onCtx]];
+    ["pointerup", onUp], ["pointercancel", onUp], ["contextmenu", onCtx],
+    ["resize", updateRotatePrompt], ["orientationchange", updateRotatePrompt]];
   listeners.forEach(([n, f]) => window.addEventListener(n, f));
 
-  import("https://cdn.jsdelivr.net/npm/three@0.160.0/three.module.js").then((mod) => {
+  import("https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js").then((mod) => {
     if (dead) return;
     T = mod; init();
     unsub = onValue(ref(db, path), (snap) => { state = snap.val(); sync(); });
