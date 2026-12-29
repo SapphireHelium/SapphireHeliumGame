@@ -327,21 +327,26 @@ const STYLES = `
 .tw-banner.go { font-size: 18px; letter-spacing: 1.2px; border-color: rgba(250,204,21,.85); background: rgba(113,63,18,.92); color: #fef08a; }
 @keyframes tw-banner-in { from { opacity: 0; transform: translateY(-10px) scale(.94); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
+/* Floating Joystick & Mobile Action Layout */
 .tw-controls-layer { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
-.tw-joystick { position: absolute; left: 20px; bottom: 20px; width: 108px; height: 108px; border-radius: 50%; background: rgba(15,23,42,.44); border: 2px solid rgba(255,255,255,.26); backdrop-filter: blur(4px); pointer-events: auto; touch-action: none; display: flex; align-items: center; justify-content: center; }
-.tw-joy-knob { width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.9), rgba(148,163,184,.65)); border: 2px solid rgba(255,255,255,.78); box-shadow: 0 4px 14px rgba(0,0,0,.45); }
-.tw-action-btns { position: absolute; right: 20px; bottom: 20px; display: flex; align-items: flex-end; gap: 12px; pointer-events: auto; }
-.tw-action-btn { position: relative; border: 2px solid rgba(255,255,255,.28); border-radius: 50%; background: rgba(15,23,42,.76); backdrop-filter: blur(6px); color: #f8fafc; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; touch-action: none; transition: transform .08s ease, box-shadow .16s ease, border-color .16s ease; overflow: hidden; }
-.tw-action-btn:active { transform: scale(.92); }
-.tw-btn-fire { width: 84px; height: 84px; font-size: 12px; background: radial-gradient(circle at 35% 30%, rgba(239,68,68,.62), rgba(127,29,29,.86)); border-color: rgba(252,165,165,.62); box-shadow: 0 6px 20px rgba(220,38,38,.38); }
+.tw-joy-zone { position: absolute; left: 0; bottom: 0; width: 46%; height: 68%; pointer-events: auto; touch-action: none; z-index: 1; }
+.tw-joystick { position: absolute; left: 32px; bottom: 32px; width: 112px; height: 112px; border-radius: 50%; background: rgba(15,23,42,.38); border: 2px solid rgba(255,255,255,.28); backdrop-filter: blur(4px); pointer-events: none; display: flex; align-items: center; justify-content: center; opacity: .34; transition: opacity .15s ease; }
+.tw-joystick.active { opacity: 1; background: rgba(15,23,42,.56); border-color: rgba(255,255,255,.52); }
+.tw-joy-knob { width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.92), rgba(148,163,184,.68)); border: 2px solid rgba(255,255,255,.82); box-shadow: 0 4px 14px rgba(0,0,0,.48); will-change: transform; }
+
+.tw-action-btns { position: absolute; right: 24px; bottom: 24px; width: 186px; height: 162px; pointer-events: none; z-index: 2; }
+.tw-action-btn { position: absolute; pointer-events: auto; border: 2.5px solid rgba(255,255,255,.32); border-radius: 50%; background: rgba(15,23,42,.74); backdrop-filter: blur(6px); color: #f8fafc; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; touch-action: none; transition: transform .08s ease, box-shadow .16s ease, border-color .16s ease; overflow: hidden; }
+.tw-action-btn:active { transform: scale(.91); }
+.tw-btn-fire { right: 0; bottom: 0; width: 102px; height: 102px; font-size: 13px; background: radial-gradient(circle at 35% 30%, rgba(239,68,68,.66), rgba(127,29,29,.88)); border-color: rgba(252,165,165,.7); box-shadow: 0 8px 24px rgba(220,38,38,.44); }
 .tw-btn-fire .tw-cd-svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
 .tw-btn-fire .tw-cd-svg circle { fill: none; stroke: rgba(255,255,255,.92); stroke-width: 4; stroke-dasharray: 238.76; stroke-dashoffset: 238.76; stroke-linecap: round; }
-.tw-btn-skill { width: 68px; height: 68px; font-size: 10px; opacity: .78; }
-.tw-btn-skill.ready { opacity: 1; border-color: #fde047; background: radial-gradient(circle at 35% 30%, rgba(245,158,11,.66), rgba(120,53,15,.88)); box-shadow: 0 0 22px rgba(250,204,21,.58); animation: tw-skill-glow 1.3s ease-in-out infinite; }
+.tw-btn-skill { left: 2px; bottom: 68px; width: 76px; height: 76px; font-size: 10.5px; opacity: .82; }
+.tw-btn-skill.ready { opacity: 1; border-color: #fde047; background: radial-gradient(circle at 35% 30%, rgba(245,158,11,.72), rgba(120,53,15,.9)); box-shadow: 0 0 22px rgba(250,204,21,.6); animation: tw-skill-glow 1.3s ease-in-out infinite; }
 @keyframes tw-skill-glow { 0%,100% { box-shadow: 0 0 14px rgba(250,204,21,.45); } 50% { box-shadow: 0 0 26px rgba(250,204,21,.88); } }
-.tw-act-icon { font-size: 22px; line-height: 1.05; }
-.tw-act-label { font-size: 9px; max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tw-hotkey { position: absolute; top: 5px; right: 7px; font-size: 9px; opacity: .75; font-weight: 800; }
+.tw-act-icon { font-size: 26px; line-height: 1.05; }
+.tw-btn-skill .tw-act-icon { font-size: 22px; }
+.tw-act-label { font-size: 9.5px; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-hotkey { position: absolute; top: 6px; right: 10px; font-size: 9px; opacity: .75; font-weight: 800; }
 
 .tw-rotate-hint { position: absolute; inset: 0; z-index: 15; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(2,6,23,.86); backdrop-filter: blur(8px); text-align: center; padding: 24px; }
 .tw-rotate-hint.visible { display: flex; }
@@ -400,11 +405,11 @@ const STYLES = `
 .tw-loading-box { padding: 48px 20px; text-align: center; color: #cbd5e1; font-weight: 700; }
 
 @media (max-width: 640px) {
-  .tw-joystick { width: 92px; height: 92px; left: 12px; bottom: 12px; }
-  .tw-joy-knob { width: 40px; height: 40px; }
-  .tw-action-btns { right: 12px; bottom: 12px; gap: 8px; }
-  .tw-btn-fire { width: 72px; height: 72px; }
-  .tw-btn-skill { width: 60px; height: 60px; }
+  .tw-joystick { width: 96px; height: 96px; left: 20px; bottom: 20px; }
+  .tw-joy-knob { width: 42px; height: 42px; }
+  .tw-action-btns { right: 16px; bottom: 16px; width: 166px; height: 146px; }
+  .tw-btn-fire { width: 92px; height: 92px; font-size: 12px; }
+  .tw-btn-skill { left: 0; bottom: 62px; width: 68px; height: 68px; }
   .tw-mini-roster { display: none; }
   .tw-minimap { width: 108px; height: 74px; }
   .tw-cam-label { display: none; }
@@ -422,12 +427,14 @@ const STYLES = `
   .tw-mini-roster { display: none; }
   .tw-banner-stack { top: 44px; }
   .tw-banner { padding: 4px 10px; font-size: 11px; }
-  .tw-joystick { width: 82px; height: 82px; left: 10px; bottom: 10px; }
-  .tw-joy-knob { width: 34px; height: 34px; }
-  .tw-action-btns { right: 10px; bottom: 10px; gap: 8px; }
-  .tw-btn-fire { width: 66px; height: 66px; font-size: 10px; }
-  .tw-btn-skill { width: 54px; height: 54px; }
-  .tw-act-icon { font-size: 18px; }
+  .tw-joy-zone { width: 44%; height: 78%; }
+  .tw-joystick { width: 92px; height: 92px; left: 22px; bottom: 18px; }
+  .tw-joy-knob { width: 40px; height: 40px; }
+  .tw-action-btns { right: 16px; bottom: 14px; width: 166px; height: 144px; }
+  .tw-btn-fire { width: 92px; height: 92px; font-size: 11.5px; }
+  .tw-btn-skill { left: 2px; bottom: 60px; width: 66px; height: 66px; }
+  .tw-act-icon { font-size: 22px; }
+  .tw-btn-skill .tw-act-icon { font-size: 19px; }
   .tw-result-card { padding: 14px 18px; }
   .tw-result-trophy { font-size: 34px; }
   .tw-result-title { font-size: 17px; margin: 4px 0 8px; }
@@ -638,7 +645,7 @@ export function mountTankWars(container, ctx) {
   let lockedOrientation = false, rotateDismissed = false, lastIsLandscape = null;
 
   const tanks = {}, remoteVel = {}, meshes = {}, obsMeshes = [], barrelMeshes = [], crateMeshes = {}, mineMeshes = {}, keys = {};
-  const joy = { x: 0, y: 0, pid: null };
+  const joy = { x: 0, y: 0, pid: null, cx: 0, cy: 0, r: 52 };
   const stats = { shots: 0, hits: 0, dmg: 0, kills: 0, crates: 0 };
   const MAX_EFFECTS = 88, MAX_DEBRIS = 56, MAX_SCORCHES = 28, MAX_TREADS = 72;
 
@@ -1150,7 +1157,9 @@ export function mountTankWars(container, ctx) {
       </div>
       <div class="tw-banner-stack"></div>
       <div class="tw-controls-layer">
-        <div class="tw-joystick"><div class="tw-joy-knob"></div></div>
+        <div class="tw-joy-zone">
+          <div class="tw-joystick"><div class="tw-joy-knob"></div></div>
+        </div>
         <div class="tw-action-btns">
           <button class="tw-action-btn tw-btn-skill" type="button">
             <span class="tw-hotkey">E</span>
@@ -1278,23 +1287,49 @@ export function mountTankWars(container, ctx) {
       ro.observe(arena);
     }
 
-    const stick = $(".tw-joystick"), knob = $(".tw-joy-knob");
+    // Floating Joystick: chạm bất kỳ đâu trong vùng bên trái dưới để đặt tâm joystick
+    const joyZone = $(".tw-joy-zone"), stick = $(".tw-joystick"), knob = $(".tw-joy-knob");
     const moveJoy = (e) => {
       if (joy.pid !== e.pointerId) return;
-      const b = stick.getBoundingClientRect(), R = b.width / 2;
-      const x = (e.clientX - b.left - R) / R, y = (e.clientY - b.top - R) / R;
-      const len = Math.max(1, Math.hypot(x, y));
-      joy.x = x / len; joy.y = y / len;
-      knob.style.transform = `translate(${joy.x * R * 0.56}px, ${joy.y * R * 0.56}px)`;
+      const R = joy.r || 48;
+      const dx = e.clientX - joy.cx, dy = e.clientY - joy.cy;
+      const dist = Math.hypot(dx, dy);
+      const scale = dist > R ? R / dist : 1;
+      joy.x = (dx * scale) / R;
+      joy.y = (dy * scale) / R;
+      knob.style.transform = `translate(${dx * scale * 0.6}px, ${dy * scale * 0.6}px)`;
       aimMode = "move";
     };
     const stopJoy = (e) => {
       if (e && joy.pid !== null && e.pointerId !== joy.pid) return;
-      joy.pid = null; joy.x = joy.y = 0; knob.style.transform = "";
+      joy.pid = null; joy.x = joy.y = 0;
+      knob.style.transform = "";
+      stick.classList.remove("active");
+      stick.style.left = "";
+      stick.style.bottom = "";
+      stick.style.top = "";
+      stick.style.right = "";
     };
-    stick.onpointerdown = (e) => { if (joy.pid === null) { joy.pid = e.pointerId; stick.setPointerCapture(e.pointerId); moveJoy(e); } };
-    stick.onpointermove = moveJoy;
-    stick.onpointerup = stick.onpointercancel = stopJoy;
+    joyZone.onpointerdown = (e) => {
+      if (joy.pid !== null) return;
+      joy.pid = e.pointerId;
+      joyZone.setPointerCapture(e.pointerId);
+      const zr = joyZone.getBoundingClientRect();
+      const sb = stick.getBoundingClientRect();
+      const R = (sb.width || 96) / 2;
+      joy.r = R;
+      const lx = clamp(e.clientX - zr.left, R, Math.max(R, zr.width - R));
+      const ly = clamp(e.clientY - zr.top, R, Math.max(R, zr.height - R));
+      joy.cx = zr.left + lx;
+      joy.cy = zr.top + ly;
+      stick.style.left = `${lx - R}px`;
+      stick.style.top = `${ly - R}px`;
+      stick.style.bottom = "auto";
+      stick.classList.add("active");
+      moveJoy(e);
+    };
+    joyZone.onpointermove = moveJoy;
+    joyZone.onpointerup = joyZone.onpointercancel = stopJoy;
 
     const fireBtn = $(".tw-btn-fire");
     fireBtn.onpointerdown = (e) => { e.preventDefault(); fireHeld = true; fire(); };
